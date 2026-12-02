@@ -7,7 +7,7 @@ Aplicación Streamlit para análisis y predicción de energía musical
 basada en el pipeline ML Specialist - Spotify Music Intensity.
 
 Carga `models/xgboost.pkl` + `models/preprocess.pkl` (generados por
-`ML Specialist/src/main.py`) y aplica exactamente el mismo preprocesamiento
+`ML_Specialist/src/main.py`) y aplica exactamente el mismo preprocesamiento
 de entrenamiento: relleno de nulos, LabelEncoder y StandardScaler.
 
 Autor: José Mondragón (ML Specialist)
@@ -160,8 +160,8 @@ st.markdown("---")
 if modelo is None or prep is None:
     st.error("No se encontró el modelo entrenado (`models/xgboost.pkl`) o el preprocesamiento (`models/preprocess.pkl`).")
     st.info(
-        "Ejecuta primero `python \"ML Specialist/src/carga_dataset.py\"` y "
-        "`python \"ML Specialist/src/main.py\"` desde la raíz del repositorio "
+        "Ejecuta primero `python \"ML_Specialist/src/carga_dataset.py\"` y "
+        "`python \"ML_Specialist/src/main.py\"` desde la raíz del repositorio "
         "para descargar los datos y entrenar."
     )
     st.stop()

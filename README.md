@@ -8,7 +8,7 @@
 - ¿Cómo varía la intensidad según género, década o artista?
 - ¿Qué tan precisos pueden ser los modelos de predicción de intensidad?
 - ¿Qué patrones emergen al analizar la importancia de variables en los modelos?
-> ✅ Todas estas preguntas se abordan en los resultados generados por `ML Specialist/src/main.py` y `reports/resultados_modelos.json`.  
+> ✅ Todas estas preguntas se abordan en los resultados generados por `ML_Specialist/src/main.py` y `reports/resultados_modelos.json`.  
 > La importancia de variables se visualiza en `reports/figures/importancia_variables.png`.
 
 
@@ -19,7 +19,7 @@
 - ¿Se pueden identificar outliers o patrones inusuales en la intensidad musical?
 - ¿Cómo varía la precisión del modelo al usar diferentes combinaciones de variables?
 - ¿Qué canciones presentan mayor error de predicción y por qué?
-> ✅ Estas preguntas se exploran con el pipeline (`ML Specialist/src/main.py`) y los resultados en `reports/resultados_modelos.json`.
+> ✅ Estas preguntas se exploran con el pipeline (`ML_Specialist/src/main.py`) y los resultados en `reports/resultados_modelos.json`.
 
 ### Variables del Proyecto
 
@@ -45,7 +45,7 @@
 ```
 The_Spotify_Project_models/
 │
-├── ML Specialist/                   # Código del subproyecto
+├── ML_Specialist/                   # Código del subproyecto
 │   ├── app.py                       # 🖥️ Aplicación Streamlit (predicción)
 │   ├── requirements.txt             # Dependencias del proyecto
 │   ├── .gitignore
@@ -148,7 +148,7 @@ Como la variable objetivo `energy` es **numérica continua**, este es un **probl
 
 ### Librerías Esenciales
 
-Todas las dependencias están declaradas en `ML Specialist/requirements.txt` (pandas, numpy, scikit-learn, xgboost, matplotlib, seaborn, gdown, streamlit, plotly).
+Todas las dependencias están declaradas en `ML_Specialist/requirements.txt` (pandas, numpy, scikit-learn, xgboost, matplotlib, seaborn, gdown, streamlit, plotly).
 
 ### Pasos de Instalación
 
@@ -174,7 +174,7 @@ source venv/bin/activate
 #### 3. Instalar dependencias
 
 ```bash
-pip install -r "ML Specialist/requirements.txt"
+pip install -r "ML_Specialist/requirements.txt"
 ```
 
 #### 4. Descargar el dataset
@@ -182,7 +182,7 @@ pip install -r "ML Specialist/requirements.txt"
 El dataset no está versionado por tamaño. Descárgalo desde Google Drive con:
 
 ```bash
-python "ML Specialist/src/carga_dataset.py"
+python "ML_Specialist/src/carga_dataset.py"
 ```
 
 Esto crea `data/processed/spotify_music_intensity_clean.csv` con las columnas esperadas:
@@ -197,7 +197,7 @@ Ejecuta todos los comandos desde la **raíz del repositorio**.
 ### 1. Pipeline de entrenamiento
 
 ```bash
-python "ML Specialist/src/main.py"
+python "ML_Specialist/src/main.py"
 ```
 
 **El pipeline ejecuta automáticamente:**
@@ -212,7 +212,7 @@ python "ML Specialist/src/main.py"
 ### 2. Aplicación web (Streamlit)
 
 ```bash
-streamlit run "ML Specialist/app.py"
+streamlit run "ML_Specialist/app.py"
 ```
 
 Requiere haber entrenado antes (genera `models/xgboost.pkl` y `models/preprocess.pkl`). La app aplica exactamente el mismo preprocesamiento del entrenamiento (relleno, codificación de géneros y escalado), permite subir un CSV o ingresar canciones manualmente, muestra las métricas reales de `reports/resultados_modelos.json` y ofrece predicciones con visualizaciones.
