@@ -11,6 +11,7 @@ IMPORTANTE: Este archivo NO limpia datos (eso ya está hecho).
 import pandas as pd
 from sklearn.preprocessing import LabelEncoder, StandardScaler
 import numpy as np
+import joblib
 
 def validar_datos_limpios(df):
     """
@@ -40,9 +41,11 @@ def validar_datos_limpios(df):
     return True
 
 
-def rellenar_nulos_minimos(df):
+def rellenar_nulos_minimos(df, guardar_en=None):
     """
     Rellena valores nulos SI existen (deberían ser muy pocos).
+    Si se pasa `guardar_en` (dict), guarda los valores usados para poder
+    aplicar el mismo relleno en inferencia (app web).
     """
     nulos = df.isnull().sum()
     
@@ -50,26 +53,35 @@ def rellenar_nulos_minimos(df):
         return df
     
     print("\n🔧 Rellenando valores nulos mínimos...")
+    if guardar_en is not None:
+        guardar_en.setdefault("fill", {})
     
     # Numéricos → media
     for col in df.select_dtypes(include=[np.number]).columns:
         if df[col].isnull().sum() > 0:
-            df[col].fillna(df[col].mean(), inplace=True)
+            valor = df[col].mean()
+            df[col].fillna(valor, inplace=True)
+            if guardar_en is not None:
+                guardar_en["fill"][col] = valor
             print(f"   • {col}: rellenado con media")
     
     # Categóricos → moda
     for col in df.select_dtypes(include=['object']).columns:
         if df[col].isnull().sum() > 0:
-            df[col].fillna(df[col].mode()[0], inplace=True)
+            valor = df[col].mode()[0]
+            df[col].fillna(valor, inplace=True)
+            if guardar_en is not None:
+                guardar_en["fill"][col] = valor
             print(f"   • {col}: rellenado con moda")
     
     return df
 
 
-def codificar_categoricas(df, columnas_categoricas=None):
+def codificar_categoricas(df, columnas_categoricas=None, guardar_en=None):
     """
     Convierte texto a números (género, etc.).
     ESTO SÍ es necesario para Machine Learning.
+    Si se pasa `guardar_en` (dict), guarda los LabelEncoder ajustados.
     """
     if columnas_categoricas is None:
         columnas_categoricas = df.select_dtypes(include=['object']).columns.tolist()
@@ -89,16 +101,19 @@ def codificar_categoricas(df, columnas_categoricas=None):
     for col in columnas_categoricas:
         le = LabelEncoder()
         df[col] = le.fit_transform(df[col].astype(str))
+        if guardar_en is not None:
+            guardar_en.setdefault("encoders", {})[col] = le
         n_categorias = len(le.classes_)
         print(f"   ✅ {col}: {n_categorias} categorías → 0-{n_categorias-1}")
     
     return df
 
 
-def escalar_numericas(df, columnas_numericas=None, excluir=None):
+def escalar_numericas(df, columnas_numericas=None, excluir=None, guardar_en=None):
     """
     Normaliza rangos de variables numéricas.
     ESTO SÍ es necesario para que el modelo no se confunda.
+    Si se pasa `guardar_en` (dict), guarda el StandardScaler fittingado.
     """
     if columnas_numericas is None:
         columnas_numericas = df.select_dtypes(include=[np.number]).columns.tolist()
@@ -120,6 +135,8 @@ def escalar_numericas(df, columnas_numericas=None, excluir=None):
     
     scaler = StandardScaler()
     df[columnas_numericas] = scaler.fit_transform(df[columnas_numericas])
+    if guardar_en is not None:
+        guardar_en["scaler"] = scaler
     
     print(f"   ✅ Escalado completado")
     
@@ -134,14 +151,13 @@ def seleccionar_features(df, objetivo="energy", features_base=None):
     print("\n🎯 Seleccionando features para el modelo...")
     
     # Features por defecto (audio features)
+    # Nota: se excluye intensity_weighted porque deriva de la variable
+    # objetivo y causaría data leakage (fuga de datos).
     if features_base is None:
         features_base = [
             # Audio features principales
             'danceability', 'loudness', 'valence', 'tempo',
-            
-            # Variables creadas por Data Analyst (MUY importantes)
-            'intensity_weighted',
-            
+
             # Metadata temporal
             'release_year'
         ]
@@ -181,12 +197,17 @@ def seleccionar_features(df, objetivo="energy", features_base=None):
     return df_modelo
 
 
-def preparar_pipeline_completo(df, objetivo="energy", features_base=None):
+def preparar_pipeline_completo(df, objetivo="energy", features_base=None, artifacts_path=None):
     """
     Pipeline SIMPLIFICADO de preprocesamiento.
     
     ASUME: Datos ya limpios por Data Analyst
     HACE: Solo transformaciones necesarias para ML
+
+    Si se pasa `artifacts_path`, guarda ahí (joblib) los transformadores
+    ajustados (rellenos, LabelEncoder y StandardScaler) junto con la lista de
+    features, para poder reproducir el mismo preprocesamiento en inferencia
+    (por ejemplo, en la app Streamlit).
     """
     print("="*70)
     print("⚙️ PIPELINE DE PREPROCESAMIENTO PARA MACHINE LEARNING")
@@ -194,6 +215,8 @@ def preparar_pipeline_completo(df, objetivo="energy", features_base=None):
     print("\n💡 Datos ya limpios por Data Analyst")
     print("   Solo aplicando transformaciones para sklearn/xgboost...")
     
+    artifacts = {"encoders": {}, "scaler": None, "fill": {}, "features": None, "objetivo": objetivo}
+
     # 1. Verificar calidad (informativo)
     validar_datos_limpios(df)
     
@@ -203,13 +226,15 @@ def preparar_pipeline_completo(df, objetivo="energy", features_base=None):
     if df_modelo.empty:
         return pd.DataFrame()
     
+    artifacts["features"] = [c for c in df_modelo.columns if c != objetivo]
+
     # 3. Rellenar nulos mínimos (si existen)
-    df_modelo = rellenar_nulos_minimos(df_modelo)
+    df_modelo = rellenar_nulos_minimos(df_modelo, guardar_en=artifacts)
     
     # 4. Codificar categóricas (NECESARIO para ML)
     categoricas = df_modelo.select_dtypes(include=['object']).columns.tolist()
     if categoricas:
-        df_modelo = codificar_categoricas(df_modelo, categoricas)
+        df_modelo = codificar_categoricas(df_modelo, categoricas, guardar_en=artifacts)
     
     # 5. Escalar numéricas (NECESARIO para ML, excepto objetivo)
     numericas = df_modelo.select_dtypes(include=[np.number]).columns.tolist()
@@ -217,13 +242,17 @@ def preparar_pipeline_completo(df, objetivo="energy", features_base=None):
         numericas.remove(objetivo)  # No escalar el objetivo
     
     if numericas:
-        df_modelo = escalar_numericas(df_modelo, numericas, excluir=[objetivo])
+        df_modelo = escalar_numericas(df_modelo, numericas, excluir=[objetivo], guardar_en=artifacts)
+    
+    if artifacts_path is not None:
+        joblib.dump(artifacts, artifacts_path)
+        print(f"   💾 Artefactos de preprocesamiento guardados en: {artifacts_path}")
     
     print("\n" + "="*70)
     print("✅ PREPROCESAMIENTO COMPLETADO")
     print("="*70)
     print(f"   Dataset listo para modelado: {df_modelo.shape[0]:,} filas × {df_modelo.shape[1]} columnas")
     print(f"   Features: {df_modelo.shape[1] - 1}")
-    print(f"   Objetivo: {objetivo}")
+    print(f"   🎯 Objetivo: {objetivo}")
     
     return df_modelo

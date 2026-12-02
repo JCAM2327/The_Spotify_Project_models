@@ -3,53 +3,53 @@
 """
 app.py
 ------
-Aplicación Streamlit profesional para análisis y predicción de energía musical
-Basada en los resultados del proyecto ML Specialist - Spotify Music Intensity
+Aplicación Streamlit para análisis y predicción de energía musical
+basada en el pipeline ML Specialist - Spotify Music Intensity.
+
+Carga `models/xgboost.pkl` + `models/preprocess.pkl` (generados por
+`ML Specialist/src/main.py`) y aplica exactamente el mismo preprocesamiento
+de entrenamiento: relleno de nulos, LabelEncoder y StandardScaler.
 
 Autor: José Mondragón (ML Specialist)
-Versión: 2.0.0
 """
 
-import streamlit as st
-import pandas as pd
-import numpy as np
-import joblib
-import plotly.express as px
-import plotly.graph_objects as go
+import json
 from pathlib import Path
+
+import joblib
+import pandas as pd
+import plotly.express as px
+import streamlit as st
 
 # ===============================================================
 # CONFIGURACIÓN DE LA PÁGINA
 # ===============================================================
 
 st.set_page_config(
-    page_title="🎵 Predicción de Energía Musical (XGBoost)",
+    page_title="Predicción de Energía Musical (XGBoost)",
     page_icon="🎧",
-    layout="wide"
+    layout="wide",
 )
 
-st.markdown("""
+st.markdown(
+    """
     <style>
     .main { background-color: #f5f7fa; }
     .stButton>button {
         background-color: #1DB954;
         color: white;
         font-weight: bold;
-        border-radius: 10px;
+        border-radius: 8px;
         padding: 0.5rem 2rem;
         border: none;
     }
     .stButton>button:hover {
         background-color: #1ed760;
     }
-    .metric-card {
-        background-color: white;
-        padding: 1rem;
-        border-radius: 10px;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    }
     </style>
-""", unsafe_allow_html=True)
+    """,
+    unsafe_allow_html=True,
+)
 
 # ===============================================================
 # CONFIGURACIÓN GLOBAL
@@ -57,237 +57,281 @@ st.markdown("""
 
 MODELS_DIR = Path("models")
 MODEL_FILE = MODELS_DIR / "xgboost.pkl"
+PREPROCESS_FILE = MODELS_DIR / "preprocess.pkl"
+RESULTADOS_FILE = Path("reports") / "resultados_modelos.json"
 
-FEATURES = [
-    'danceability', 'loudness', 'valence', 'tempo',
-    'release_year', 'intensity_weighted', 'main_genre'
+GENRES_FALLBACK = [
+    "Rock", "Pop", "Electronic", "Hip-Hop", "Jazz",
+    "Classical", "Country", "R&B", "Latin", "Other",
 ]
 
-GENEROS_MAPEO = {
-    'Rock': 0, 'Pop': 1, 'Electronic': 2, 'Hip-Hop': 3,
-    'Jazz': 4, 'Classical': 5, 'Country': 6, 'R&B': 7,
-    'Latin': 8, 'Other': 9
-}
-GENEROS_INVERSO = {v: k for k, v in GENEROS_MAPEO.items()}
-
-# ===============================================================
-# MÉTRICAS REALES DEL MODELO (actualizadas)
-# ===============================================================
-
-METRICAS_XGB = {
-    "MAE": 0.1046,
-    "RMSE": 0.1384,
-    "R²": 0.7358,
-    "R²_CV_mean": 0.7146,
-    "R²_CV_std": 0.0087,
-    "descripcion": (
-        "XGBoost fue el modelo con mejor desempeño global, "
-        "explicando el 73.6% de la varianza en la intensidad musical. "
-        "Demostró estabilidad con baja desviación estándar (±0.0087) "
-        "en validación cruzada."
-    )
-}
-
-# ===============================================================
-# FUNCIONES AUXILIARES
-# ===============================================================
 
 @st.cache_resource
-def cargar_modelo():
-    """Carga el modelo entrenado desde disco (con caché)."""
-    if not MODEL_FILE.exists():
-        st.error("❌ No se encontró el modelo entrenado.")
-        st.info("Ejecuta `python main.py` para entrenar y guardar el modelo XGBoost.")
+def cargar_modelo_y_preproceso():
+    """Carga el modelo y los artefactos de preprocesamiento (con caché)."""
+    if not MODEL_FILE.exists() or not PREPROCESS_FILE.exists():
+        return None, None
+    modelo = joblib.load(MODEL_FILE)
+    prep = joblib.load(PREPROCESS_FILE)
+    return modelo, prep
+
+
+@st.cache_data
+def cargar_metricas():
+    """Lee las métricas reales del último entrenamiento."""
+    if not RESULTADOS_FILE.exists():
         return None
-    return joblib.load(MODEL_FILE)
-
-
-def preparar_datos(df):
-    """Prepara los datos para predicción."""
-    df_prep = df.copy()
-    if 'main_genre' in df_prep.columns and df_prep['main_genre'].dtype == 'object':
-        df_prep['main_genre'] = df_prep['main_genre'].map(GENEROS_MAPEO)
-        df_prep['main_genre'].fillna(GENEROS_MAPEO['Other'], inplace=True)
-    for col in FEATURES:
-        if col in df_prep.columns:
-            df_prep[col] = pd.to_numeric(df_prep[col], errors='coerce')
-    return df_prep
+    with open(RESULTADOS_FILE, encoding="utf-8") as fh:
+        return json.load(fh)
 
 
 def interpretar_energia(valor):
     """Devuelve etiqueta y color según el valor de energía."""
     if valor >= 0.8:
-        return "🔥 Muy Alta", "#FF4B4B"
+        return "Muy Alta", "#FF4B4B"
     elif valor >= 0.6:
-        return "⚡ Alta", "#FFA500"
+        return "Alta", "#FFA500"
     elif valor >= 0.4:
-        return "🎵 Media", "#FFD700"
+        return "Media", "#FFD700"
     elif valor >= 0.2:
-        return "🎹 Baja", "#90EE90"
+        return "Baja", "#90EE90"
     else:
-        return "🌙 Muy Baja", "#87CEEB"
+        return "Muy Baja", "#87CEEB"
+
+
+def predecir(df_crudo, modelo, prep):
+    """
+    Aplica el preprocesamiento de entrenamiento a datos crudos y predice.
+    Orden idéntico al de `preparar_pipeline_completo`: relleno → encode → escala.
+    """
+    X = df_crudo.copy()
+    features = prep["features"]
+    encoders = prep.get("encoders", {}) or {}
+    fill = prep.get("fill", {}) or {}
+
+    # 1. Numéricos crudos → numéricos (puede haber strings en el CSV)
+    for col in features:
+        if col not in encoders:
+            X[col] = pd.to_numeric(X[col], errors="coerce")
+
+    # 2. Relleno con los valores guardados del entrenamiento
+    for col in features:
+        if col in X.columns:
+            valor = fill.get(col, 0)
+            if X[col].isna().any():
+                X[col] = X[col].fillna(valor)
+
+    # 3. Codificación de categóricas (mismo LabelEncoder del entrenamiento)
+    avisos = []
+    for col, le in encoders.items():
+        if col not in X.columns:
+            continue
+        serie = X[col].astype(str)
+        desconocidos = ~serie.isin(le.classes_)
+        if desconocidos.any():
+            fallback = "Other" if "Other" in le.classes_ else le.classes_[0]
+            n = int(desconocidos.sum())
+            serie = serie.where(~desconocidos, fallback)
+            avisos.append(f"{n} valor(es) de `{col}` desconocidos → `{fallback}`")
+        X[col] = le.transform(serie)
+
+    # 4. Selección y escala con el StandardScaler del entrenamiento
+    X = X[features]
+    scaler = prep["scaler"]
+    if scaler is not None:
+        columnas_escalar = list(scaler.feature_names_in_)
+        X[columnas_escalar] = scaler.transform(X[columnas_escalar])
+
+    # 5. Orden de columnas exacto con el que se entrenó el modelo
+    X = X[list(modelo.feature_names_in_)]
+    return modelo.predict(X), avisos
+
 
 # ===============================================================
-# CARGA DEL MODELO
+# CARGA DE ARTEFACTOS
 # ===============================================================
 
-modelo = cargar_modelo()
-st.title("🎵 Predictor de Energía Musical - XGBoost")
-st.markdown("### 🤖 Proyecto ML Specialist | Spotify Music Intensity")
+modelo, prep = cargar_modelo_y_preproceso()
+
+st.title("Predictor de Energía Musical - XGBoost")
+st.markdown("### Proyecto ML Specialist | Spotify Music Intensity")
 st.markdown("---")
 
+if modelo is None or prep is None:
+    st.error("No se encontró el modelo entrenado (`models/xgboost.pkl`) o el preprocesamiento (`models/preprocess.pkl`).")
+    st.info(
+        "Ejecuta primero `python \"ML Specialist/src/carga_dataset.py\"` y "
+        "`python \"ML Specialist/src/main.py\"` desde la raíz del repositorio "
+        "para descargar los datos y entrenar."
+    )
+    st.stop()
+
 # ===============================================================
-# INFORMACIÓN DEL MODELO
+# INFORMACIÓN DEL MODELO (métricas reales del último entrenamiento)
 # ===============================================================
+
+metricas = cargar_metricas()
 
 col1, col2, col3, col4 = st.columns(4)
-col1.metric("R²", f"{METRICAS_XGB['R²']:.3f}")
-col2.metric("MAE", f"{METRICAS_XGB['MAE']:.3f}")
-col3.metric("RMSE", f"{METRICAS_XGB['RMSE']:.3f}")
-col4.metric("CV Std", f"±{METRICAS_XGB['R²_CV_std']:.4f}")
-
-st.info(METRICAS_XGB["descripcion"])
+if metricas and "XGBoost" in metricas:
+    xgb = metricas["XGBoost"]
+    col1.metric("R²", f"{xgb['R²']:.3f}")
+    col2.metric("MAE", f"{xgb['MAE']:.3f}")
+    col3.metric("RMSE", f"{xgb['RMSE']:.3f}")
+    col4.metric("CV Std", f"±{xgb['R²_CV_std']:.4f}")
+    st.info(
+        "XGBoost fue el modelo con mejor desempeño global en el último "
+        f"entrenamiento (R² = {xgb['R²']:.3f}, MAE = {xgb['MAE']:.3f})."
+    )
+else:
+    st.caption("Métricas no disponibles: `reports/resultados_modelos.json` no encontrado.")
 
 # ===============================================================
 # ENTRADA DE DATOS
 # ===============================================================
 
-st.header("1️⃣ Ingreso de Datos")
+st.header("1. Ingreso de Datos")
 
-tab1, tab2 = st.tabs(["📁 Subir CSV", "✍️ Entrada Manual"])
+tab1, tab2 = st.tabs(["Subir CSV", "Entrada Manual"])
+
+df = None
 
 with tab1:
-    archivo = st.file_uploader("📂 Sube tu archivo CSV con canciones", type=['csv'])
+    archivo = st.file_uploader("Sube tu archivo CSV con canciones", type=["csv"])
     if archivo:
-        df = pd.read_csv(archivo)
-        st.success(f"✅ Archivo cargado: {len(df)} canciones")
-        st.dataframe(df.head(5), use_container_width=True)
-    else:
-        df = None
+        st.session_state["df_entrada"] = pd.read_csv(archivo)
+        st.session_state["origen_df"] = f"CSV: {archivo.name}"
+        st.success(f"Archivo cargado: {len(st.session_state['df_entrada']):,} canciones")
+        st.dataframe(st.session_state["df_entrada"].head(5), width="stretch")
 
 with tab2:
-    st.write("### ✍️ Ingresar una canción manualmente")
+    st.write("Ingresar una canción manualmente")
+    generos = list(prep.get("encoders", {}).get("main_genre").classes_) if prep.get("encoders", {}).get("main_genre") else GENRES_FALLBACK
     c1, c2 = st.columns(2)
     with c1:
-        track = st.text_input("🎵 Nombre", "Mi Canción Nueva")
-        artist = st.text_input("🎤 Artista", "Artista Ejemplo")
-        dance = st.slider("💃 Danceability", 0.0, 1.0, 0.75, 0.01)
-        loud = st.slider("🔊 Loudness (dB)", -60.0, 0.0, -5.0, 0.1)
+        track = st.text_input("Nombre", "Mi Canción Nueva")
+        artist = st.text_input("Artista", "Artista Ejemplo")
+        dance = st.slider("Danceability", 0.0, 1.0, 0.75, 0.01)
+        loud = st.slider("Loudness (dB)", -60.0, 0.0, -5.0, 0.1)
     with c2:
-        val = st.slider("😊 Valence", 0.0, 1.0, 0.68, 0.01)
-        tempo = st.number_input("🥁 Tempo (BPM)", 40, 250, 128)
-        year = st.number_input("📅 Año", 1960, 2025, 2024)
-        inten = st.slider("⚡ Intensidad ponderada", 0.0, 1.0, 0.72, 0.01)
-    genre = st.selectbox("🎸 Género musical", list(GENEROS_MAPEO.keys()))
+        val = st.slider("Valence", 0.0, 1.0, 0.68, 0.01)
+        tempo = st.number_input("Tempo (BPM)", 40, 250, 128)
+        year = st.number_input("Año", 1960, 2025, 2024)
+    genre = st.selectbox("Género musical", generos)
 
-    if st.button("➕ Agregar canción manual"):
-        df = pd.DataFrame([{
-            'track_name': track,
-            'artist_name': artist,
-            'danceability': dance,
-            'loudness': loud,
-            'valence': val,
-            'tempo': tempo,
-            'release_year': year,
-            'intensity_weighted': inten,
-            'main_genre': genre
+    if st.button("Agregar canción manual"):
+        st.session_state["df_entrada"] = pd.DataFrame([{
+            "track_name": track,
+            "artist_name": artist,
+            "danceability": dance,
+            "loudness": loud,
+            "valence": val,
+            "tempo": tempo,
+            "release_year": year,
+            "main_genre": genre,
         }])
-        st.success("✅ Canción agregada correctamente")
-        st.dataframe(df)
+        st.session_state["origen_df"] = "entrada manual"
+        st.success("Canción agregada correctamente")
+        st.dataframe(st.session_state["df_entrada"], width="stretch")
+
+df = st.session_state.get("df_entrada")
+if df is not None:
+    st.caption(f"Datos listos: **{st.session_state.get('origen_df', '')}**")
 
 # ===============================================================
 # PREDICCIÓN
 # ===============================================================
 
 st.markdown("---")
-st.header("2️⃣ Predicción de Energía")
+st.header("2. Predicción de Energía")
 
-if df is not None and modelo is not None:
-    if st.button("🚀 Generar Predicción", use_container_width=True):
+if df is not None:
+    if st.button("Generar Predicción", width="stretch"):
         try:
-            df_prep = preparar_datos(df)
+            pred, avisos = predecir(df, modelo, prep)
+            for aviso in avisos:
+                st.warning(aviso)
 
-            # === FIX: asegurar coincidencia de columnas ===
-            columnas_esperadas = getattr(modelo, "feature_names_in_", FEATURES)
-            X = df_prep[[col for col in columnas_esperadas if col in df_prep.columns]].copy()
+            df = df.copy()
+            df["energy_predicted"] = pred
+            df["nivel_energia"] = [interpretar_energia(p)[0] for p in pred]
 
-            if list(X.columns) != list(columnas_esperadas):
-                for col in columnas_esperadas:
-                    if col not in X.columns:
-                        X[col] = 0
-                X = X[columnas_esperadas]
-
-            # Predicción
-            pred = modelo.predict(X)
-            df['energy_predicted'] = pred
-            df['nivel_energia'], df['color'] = zip(*[interpretar_energia(p) for p in pred])
-
-            st.success("✅ Predicciones generadas correctamente")
-            # Mostrar resultados con manejo de columnas opcionales
-            columnas_a_mostrar = [col for col in ['track_name', 'artist_name', 'energy_predicted', 'nivel_energia'] if col in df.columns]
-            st.dataframe(df[columnas_a_mostrar], use_container_width=True)
+            st.success("Predicciones generadas correctamente")
+            columnas_a_mostrar = [
+                c for c in ["track_name", "artist_name", "energy_predicted", "nivel_energia"]
+                if c in df.columns
+            ]
+            st.dataframe(df[columnas_a_mostrar], width="stretch")
 
             # =========================================================
-            # VISUALIZACIONES DE RESULTADOS
+            # VISUALIZACIONES ANALÍTICAS
             # =========================================================
             st.markdown("---")
-            st.header("3️⃣ Visualizaciones Analíticas")
+            st.header("3. Visualizaciones Analíticas")
 
-            fig_hist = px.histogram(df, x='energy_predicted', nbins=30,
-                                    title="Distribución de Energía Predicha",
-                                    color_discrete_sequence=['#1DB954'])
-            st.plotly_chart(fig_hist, use_container_width=True)
+            fig_hist = px.histogram(
+                df, x="energy_predicted", nbins=30,
+                title="Distribución de Energía Predicha",
+                color_discrete_sequence=["#1DB954"],
+            )
+            st.plotly_chart(fig_hist, width="stretch")
 
-            if 'main_genre' in df.columns:
+            if "main_genre" in df.columns:
                 df_gen = df.copy()
-                if df_gen['main_genre'].dtype != 'object':
-                    df_gen['main_genre'] = df_gen['main_genre'].map(GENEROS_INVERSO)
+                if df_gen["main_genre"].dtype != "object":
+                    inverso = {v: k for k, v in enumerate(generos)}
+                    df_gen["main_genre"] = df_gen["main_genre"].map(
+                        lambda x: inverso.get(x, x)
+                    )
                 fig_gen = px.bar(
-                    df_gen.groupby('main_genre')['energy_predicted'].mean().reset_index(),
-                    x='main_genre', y='energy_predicted',
-                    color='energy_predicted', color_continuous_scale='Viridis',
-                    title="Promedio de Energía por Género"
+                    df_gen.groupby("main_genre")["energy_predicted"].mean().reset_index(),
+                    x="main_genre", y="energy_predicted",
+                    color="energy_predicted", color_continuous_scale="Viridis",
+                    title="Promedio de Energía por Género",
                 )
-                st.plotly_chart(fig_gen, use_container_width=True)
+                st.plotly_chart(fig_gen, width="stretch")
 
-            if 'release_year' in df.columns:
+            if "release_year" in df.columns:
                 fig_line = px.line(
-                    df.groupby('release_year')['energy_predicted'].mean().reset_index(),
-                    x='release_year', y='energy_predicted',
+                    df.groupby("release_year")["energy_predicted"].mean().reset_index(),
+                    x="release_year", y="energy_predicted",
                     title="Tendencia Temporal de Energía Musical",
-                    markers=True
+                    markers=True,
                 )
-                fig_line.update_traces(line_color='#1DB954', line_width=3)
-                st.plotly_chart(fig_line, use_container_width=True)
+                fig_line.update_traces(line_color="#1DB954", line_width=3)
+                st.plotly_chart(fig_line, width="stretch")
 
             # =========================================================
             # INTERPRETACIÓN AUTOMÁTICA
             # =========================================================
             st.markdown("---")
-            st.header("4️⃣ Interpretación Automática")
-            promedio = df['energy_predicted'].mean()
-            etiqueta, color = interpretar_energia(promedio)
+            st.header("4. Interpretación Automática")
+            promedio = df["energy_predicted"].mean()
+            etiqueta, _ = interpretar_energia(promedio)
             st.markdown(f"**Nivel promedio de energía:** {etiqueta} ({promedio:.3f})")
 
             if promedio > 0.7:
-                st.success("🎧 Tu dataset contiene canciones mayormente intensas y enérgicas.")
+                st.success("Tu dataset contiene canciones mayormente intensas y enérgicas.")
             elif promedio < 0.4:
-                st.info("🌙 Tu dataset tiene tendencia hacia canciones más suaves y relajadas.")
+                st.info("Tu dataset tiene tendencia hacia canciones más suaves y relajadas.")
             else:
-                st.warning("🎵 Tu dataset es balanceado en intensidad musical.")
+                st.warning("Tu dataset es balanceado en intensidad musical.")
 
         except Exception as e:
-            st.error(f"❌ Error al generar la predicción: {e}")
+            st.error(f"Error al generar la predicción: {e}")
 else:
-    st.info("👆 Sube un archivo CSV o ingresa manualmente una canción para comenzar.")
+    st.info("Sube un archivo CSV o ingresa manualmente una canción para comenzar.")
 
 # ===============================================================
 # FOOTER
 # ===============================================================
 
 st.markdown("---")
-st.markdown("""
-<div style='text-align:center;color:#666;'>
-    <p>🎧 Proyecto ML Specialist - Spotify Intensity Analysis</p>
-</div>
-""", unsafe_allow_html=True)
+st.markdown(
+    """
+    <div style='text-align:center;color:#666;'>
+        <p>Proyecto ML Specialist - Spotify Intensity Analysis</p>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)

@@ -8,7 +8,7 @@
 - ¿Cómo varía la intensidad según género, década o artista?
 - ¿Qué tan precisos pueden ser los modelos de predicción de intensidad?
 - ¿Qué patrones emergen al analizar la importancia de variables en los modelos?
-> ✅ Todas estas preguntas se abordan en los resultados generados por `main.py` y `reports/resultados_modelos.json`.  
+> ✅ Todas estas preguntas se abordan en los resultados generados por `ML Specialist/src/main.py` y `reports/resultados_modelos.json`.  
 > La importancia de variables se visualiza en `reports/figures/importancia_variables.png`.
 
 
@@ -19,7 +19,7 @@
 - ¿Se pueden identificar outliers o patrones inusuales en la intensidad musical?
 - ¿Cómo varía la precisión del modelo al usar diferentes combinaciones de variables?
 - ¿Qué canciones presentan mayor error de predicción y por qué?
-> ✅ Estas preguntas pueden explorarse en los notebooks de Jupyter (`notebooks/03_modelado.ipynb`) y en `reports/resultados_modelos.md`.
+> ✅ Estas preguntas se exploran con el pipeline (`ML Specialist/src/main.py`) y los resultados en `reports/resultados_modelos.json`.
 
 ### Variables del Proyecto
 
@@ -43,42 +43,41 @@
 ## 📁 Estructura del Proyecto
 
 ```
-ML_Specialist_Spotify/
+The_Spotify_Project_models/
 │
-├── data/
-│   ├── raw/                    # Datos originales (no procesados)
-│   └── processed/              # Datos limpios listos para modelado
-│       └── spotify_clean.csv   # Dataset entregado por Data Analyst
+├── ML Specialist/                   # Código del subproyecto
+│   ├── app.py                       # 🖥️ Aplicación Streamlit (predicción)
+│   ├── requirements.txt             # Dependencias del proyecto
+│   ├── .gitignore
+│   └── src/
+│       ├── __init__.py
+│       ├── main.py                  # 🚀 Pipeline de entrenamiento
+│       ├── carga_dataset.py         # Descarga y validación del dataset (gdown)
+│       ├── preprocesamiento.py      # Limpieza, codificación y selección de features
+│       ├── modelado.py              # Entrenamiento y evaluación de modelos
+│       ├── interpretacion.py        # Visualización e interpretación
+│       └── utils.py                 # Funciones auxiliares (guardar resultados)
 │
-├── src/
-    ├── __init__.py  
-    ├── main.py                 # 🚀 Script principal de automatización
-│   ├── carga_dataset.py        # Carga y validación de datos
-│   ├── preprocesamiento.py     # Limpieza, codificación y escalado
-│   ├── modelado.py             # Entrenamiento y evaluación de modelos
-│   ├── interpretacion.py       # Visualización e interpretación
-│   └── utils.py                # Funciones auxiliares (guardar resultados, etc.)
+├── data/                            # Generado localmente (no versionado)
+│   └── processed/
+│       └── spotify_music_intensity_clean.csv   # Descargado por carga_dataset.py
 │
-├── models/
-│ ├── regression_lineal.pkl
-│ ├── random_forest.pkl
-│ └── xgboost.pkl
+├── models/                          # Generado por main.py
+│   ├── preprocess.pkl               # ✅ Versionado: transformadores para la app
+│   ├── xgboost.pkl                  # ✅ Versionado: modelo usado por la app
+│   ├── regression_lineal.pkl        # (no versionado)
+│   └── random_forest.pkl            # (no versionado)
 │
-├── notebooks/                  # Notebooks de Jupyter para análisis exploratorio
-│   ├── 01_exploracion.ipynb    # Análisis exploratorio inicial (EDA)
-│   ├── 02_preprocesamiento.ipynb # Limpieza y preparación de variables
-│   └── 03_modelado.ipynb       # Comparación de modelos de ML
+├── reports/                         # Resultados versionados
+│   ├── figures/
+│   │   └── importancia_variables.png
+│   └── resultados_modelos.json
 │
-├── reports/                           # Resultados y reportes generados
-│   ├── figures/                
-│   │ └── importancia_variables.png    # Gráficos de evaluación (generado automáticamente)
-│   └── resultados_modelos.json        # Registro de conclusiones y hallazgos
-│
-├── requirements.txt            # Dependencias del proyecto
-├── app.py                      # Aplicación Streamlit
-├── README.md                   # Este archivo
-└── .gitignore                  # Exclusiones del control de versiones
+├── README.md
+└── LICENSE
 ```
+
+`data/` (292 MB) se genera localmente con `carga_dataset.py` y está excluido del repositorio. De `models/` solo se versionan `xgboost.pkl` y `preprocess.pkl`, que son los que necesita la app web; `reports/resultados_modelos.json` alimenta las métricas que muestra la app.
 
 ## 🤖 Modelos de Machine Learning Implementados
 
@@ -149,30 +148,15 @@ Como la variable objetivo `energy` es **numérica continua**, este es un **probl
 
 ### Librerías Esenciales
 
-```txt
-# Manipulación de datos
-pandas >= 2.0.0
-numpy >= 1.24.0
-
-# Visualización
-matplotlib >= 3.7.0
-seaborn >= 0.12.0
-
-# Machine Learning
-scikit-learn >= 1.3.0
-xgboost >= 1.7.0
-
-# Opcional
-lightgbm >= 4.0.0
-```
+Todas las dependencias están declaradas en `ML Specialist/requirements.txt` (pandas, numpy, scikit-learn, xgboost, matplotlib, seaborn, gdown, streamlit, plotly).
 
 ### Pasos de Instalación
 
 #### 1. Clonar el repositorio
 
 ```bash
-git clone https://github.com/tu-usuario/spotify-ml-project.git
-cd spotify-ml-project
+git clone https://github.com/JCAM2327/The_Spotify_Project_models.git
+cd The_Spotify_Project_models
 ```
 
 #### 2. Crear entorno virtual (recomendado)
@@ -190,35 +174,48 @@ source venv/bin/activate
 #### 3. Instalar dependencias
 
 ```bash
-pip install -r requirements.txt
+pip install -r "ML Specialist/requirements.txt"
 ```
 
-#### 4. Verificar estructura de datos
+#### 4. Descargar el dataset
 
-Asegúrate de que el archivo `data/processed/spotify_clean.csv` exista y contenga las columnas esperadas:
-- `track_name`, `artist`, `genre`, `year`, `tempo`, `danceability`, `energy`, `acousticness`, `loudness`
+El dataset no está versionado por tamaño. Descárgalo desde Google Drive con:
+
+```bash
+python "ML Specialist/src/carga_dataset.py"
+```
+
+Esto crea `data/processed/spotify_music_intensity_clean.csv` con las columnas esperadas:
+`track_id`, `track_name`, `artist_name`, `energy`, `loudness`, `danceability`, `valence`, `tempo`, `release_year`, `main_genre`, entre otras.
 
 ---
 
 ## 🚀 Uso del Proyecto
 
-# Pipeline Automático
+Ejecuta todos los comandos desde la **raíz del repositorio**.
 
-Ejecuta todo el proceso con un solo comando:
+### 1. Pipeline de entrenamiento
 
 ```bash
-# Pipeline completo (entrena los 3 modelos)
-python main.py
+python "ML Specialist/src/main.py"
+```
 
 **El pipeline ejecuta automáticamente:**
 1. ✅ Carga y valida los datos desde `data/processed/`
 2. ✅ Preprocesa (maneja nulos, codifica géneros)
 3. ✅ Entrena 3 modelos (Regresión Lineal, Random Forest, XGBoost)
-4. ✅ Evalúa con métricas (MAE, RMSE, R²)
-5. ✅ (Opcional) Realiza validación cruzada de 5 folds
-6. ✅ Genera gráfico de importancia de variables
-7. ✅ Guarda resultados en `reports/resultados_modelos.json`
-8. ✅ Muestra resumen en terminal con el mejor modelo
+4. ✅ Evalúa con métricas (MAE, RMSE, R²) y validación cruzada de 5 folds
+5. ✅ Genera el gráfico de importancia de variables
+6. ✅ Guarda los modelos en `models/` y los resultados en `reports/resultados_modelos.json`
+7. ✅ Muestra resumen en terminal con el mejor modelo
+
+### 2. Aplicación web (Streamlit)
+
+```bash
+streamlit run "ML Specialist/app.py"
+```
+
+Requiere haber entrenado antes (genera `models/xgboost.pkl` y `models/preprocess.pkl`). La app aplica exactamente el mismo preprocesamiento del entrenamiento (relleno, codificación de géneros y escalado), permite subir un CSV o ingresar canciones manualmente, muestra las métricas reales de `reports/resultados_modelos.json` y ofrece predicciones con visualizaciones.
 
 ---
 

@@ -1,0 +1,26 @@
+# Datos y modelos generados localmente (pesados)
+data/
+models/*
+!models/.gitkeep
+
+# Artefactos necesarios para la app web (Streamlit)
+!models/xgboost.pkl
+!models/preprocess.pkl
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Sistema / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

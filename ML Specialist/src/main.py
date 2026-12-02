@@ -129,8 +129,10 @@ def main():
     explorar_datos(df)
     df = muestrear_datos(df, TAMAÑO_MUESTRA)
 
-    # PASO 3: Preprocesar
-    df_modelo = preparar_pipeline_completo(df, OBJETIVO, FEATURES_BASE)
+    # PASO 3: Preprocesar (guarda artefactos para la app web)
+    df_modelo = preparar_pipeline_completo(
+        df, OBJETIVO, FEATURES_BASE, artifacts_path=MODELS_DIR / "preprocess.pkl"
+    )
     if df_modelo.empty:
         print("❌ Error en preprocesamiento")
         sys.exit(1)
