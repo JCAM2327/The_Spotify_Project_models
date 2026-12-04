@@ -60,17 +60,51 @@ components.html(
 st.markdown(
     """
     <style>
-    .main { background-color: #f5f7fa; }
-    .stButton>button {
+    /* Fondo general (respaldo si no se lee config.toml) */
+    .stApp { background-color: #f5f7fa; }
+
+    /* Tipografía: títulos más compactos */
+    h1 { letter-spacing: -0.02em; }
+    h2, h3 { letter-spacing: -0.01em; }
+
+    /* Tarjetas de métricas */
+    [data-testid="stMetric"] {
+        background: #ffffff;
+        border: 1px solid #e3e8ee;
+        border-radius: 12px;
+        padding: 1rem 1.25rem;
+        box-shadow: 0 1px 3px rgba(15, 20, 25, 0.06);
+    }
+
+    /* Botones: verde Spotify con foco visible */
+    .stButton > button {
         background-color: #1DB954;
         color: white;
-        font-weight: bold;
+        font-weight: 600;
         border-radius: 8px;
         padding: 0.5rem 2rem;
         border: none;
+        transition: background-color 0.15s ease;
     }
-    .stButton>button:hover {
+    .stButton > button:hover {
         background-color: #1ed760;
+        color: white;
+    }
+    .stButton > button:focus {
+        box-shadow: 0 0 0 2px rgba(29, 185, 84, 0.35);
+    }
+
+    /* Pestañas: activa en verde */
+    [role="tab"] { font-weight: 600; }
+    [aria-selected="true"] { color: #1DB954; }
+
+    /* Enlaces en verde de marca */
+    a { color: #1DB954; }
+
+    /* Tablas y dataframes con bordes suaves */
+    [data-testid="stDataFrame"] {
+        border: 1px solid #e3e8ee;
+        border-radius: 8px;
     }
     </style>
     """,
@@ -123,6 +157,27 @@ def interpretar_energia(valor):
         return "Baja", "#90EE90"
     else:
         return "Muy Baja", "#87CEEB"
+
+
+# Paleta de marca para todos los gráficos
+PALETA_MARCA = ["#1DB954", "#0f1419", "#90a4ae", "#ff9800", "#7e57c2"]
+ESCALA_VERDE = ["#d9f2e3", "#1DB954", "#0a6b34"]
+
+
+def estilo_grafico(fig, height=380):
+    """Aplica tema limpio y altura fija consistente a un gráfico Plotly."""
+    fig.update_layout(
+        height=height,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(color="#0f1419", size=13),
+        margin=dict(l=10, r=10, t=44, b=10),
+        colorway=PALETA_MARCA,
+        hoverlabel=dict(bgcolor="#ffffff", font_color="#0f1419"),
+    )
+    fig.update_xaxes(gridcolor="#e8edf2", zeroline=False)
+    fig.update_yaxes(gridcolor="#e8edf2", zeroline=False)
+    return fig
 
 
 def predecir(df_crudo, modelo, prep):
@@ -274,7 +329,8 @@ st.header("2. Predicción de Energía")
 if df is not None:
     if st.button("Generar Predicción", width="stretch"):
         try:
-            pred, avisos = predecir(df, modelo, prep)
+            with st.spinner("Calculando predicción..."):
+                pred, avisos = predecir(df, modelo, prep)
             for aviso in avisos:
                 st.warning(aviso)
 
@@ -282,7 +338,7 @@ if df is not None:
             df["energy_predicted"] = pred
             df["nivel_energia"] = [interpretar_energia(p)[0] for p in pred]
 
-            st.success("Predicciones generadas correctamente")
+            st.success("✓ Predicciones generadas correctamente")
             columnas_a_mostrar = [
                 c for c in ["track_name", "artist_name", "energy_predicted", "nivel_energia"]
                 if c in df.columns
@@ -300,7 +356,7 @@ if df is not None:
                 title="Distribución de Energía Predicha",
                 color_discrete_sequence=["#1DB954"],
             )
-            st.plotly_chart(fig_hist, width="stretch")
+            st.plotly_chart(estilo_grafico(fig_hist), width="stretch")
 
             if "main_genre" in df.columns:
                 df_gen = df.copy()
@@ -312,10 +368,10 @@ if df is not None:
                 fig_gen = px.bar(
                     df_gen.groupby("main_genre")["energy_predicted"].mean().reset_index(),
                     x="main_genre", y="energy_predicted",
-                    color="energy_predicted", color_continuous_scale="Viridis",
+                    color="energy_predicted", color_continuous_scale=ESCALA_VERDE,
                     title="Promedio de Energía por Género",
                 )
-                st.plotly_chart(fig_gen, width="stretch")
+                st.plotly_chart(estilo_grafico(fig_gen), width="stretch")
 
             if "release_year" in df.columns:
                 fig_line = px.line(
@@ -325,7 +381,7 @@ if df is not None:
                     markers=True,
                 )
                 fig_line.update_traces(line_color="#1DB954", line_width=3)
-                st.plotly_chart(fig_line, width="stretch")
+                st.plotly_chart(estilo_grafico(fig_line), width="stretch")
 
             # =========================================================
             # INTERPRETACIÓN AUTOMÁTICA
@@ -344,9 +400,9 @@ if df is not None:
                 st.warning("Tu dataset es balanceado en intensidad musical.")
 
         except Exception as e:
-            st.error(f"Error al generar la predicción: {e}")
+            st.error(f"No se pudo generar la predicción: {e}")
 else:
-    st.info("Sube un archivo CSV o ingresa manualmente una canción para comenzar.")
+    st.info("👆 Sube un archivo CSV o ingresa una canción manualmente para comenzar.")
 
 # ===============================================================
 # FOOTER
@@ -355,8 +411,8 @@ else:
 st.markdown("---")
 st.markdown(
     """
-    <div style='text-align:center;color:#666;'>
-        <p>Proyecto ML Specialist - Spotify Intensity Analysis</p>
+    <div style='text-align:center;color:#8a94a6;font-size:0.85rem;padding:1rem 0 2.5rem;'>
+        ⚡ Predictor de Energía Musical · Proyecto ML Specialist — Spotify Intensity Analysis
     </div>
     """,
     unsafe_allow_html=True,

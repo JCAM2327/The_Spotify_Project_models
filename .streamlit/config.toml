@@ -1,0 +1,14 @@
+# Tema visual de la app (identidad Spotify)
+[theme]
+base = "light"
+primaryColor = "#1DB954"
+backgroundColor = "#f5f7fa"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#0f1419"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"

@@ -45,6 +45,9 @@
 ```
 The_Spotify_Project_models/
 │
+├── .streamlit/
+│   └── config.toml                  # 🎨 Tema visual (verde Spotify, fondo, tipografía)
+│
 ├── ML_Specialist/                   # Código del subproyecto
 │   ├── app.py                       # 🖥️ Aplicación Streamlit (predicción)
 │   ├── requirements.txt             # Dependencias del proyecto
@@ -215,7 +218,7 @@ python "ML_Specialist/src/main.py"
 streamlit run "ML_Specialist/app.py"
 ```
 
-Requiere haber entrenado antes (genera `models/xgboost.pkl` y `models/preprocess.pkl`). La app aplica exactamente el mismo preprocesamiento del entrenamiento (relleno, codificación de géneros y escalado), permite subir un CSV o ingresar canciones manualmente, muestra las métricas reales de `reports/resultados_modelos.json` y ofrece predicciones con visualizaciones.
+Requiere haber entrenado antes (genera `models/xgboost.pkl` y `models/preprocess.pkl`). La app aplica exactamente el mismo preprocesamiento del entrenamiento (relleno, codificación de géneros y escalado), permite subir un CSV o ingresar canciones manualmente, muestra las métricas reales de `reports/resultados_modelos.json` y ofrece predicciones con visualizaciones. La estética (verde Spotify `#1DB954`, fondo `#f5f7fa`, tarjetas de métricas y gráficos con paleta de marca) se define en `.streamlit/config.toml` más un bloque CSS dentro de `app.py`.
 
 #### Nota técnica: prevención del crash `removeChild`
 
