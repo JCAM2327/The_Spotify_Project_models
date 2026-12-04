@@ -20,6 +20,7 @@ import joblib
 import pandas as pd
 import plotly.express as px
 import streamlit as st
+import streamlit.components.v1 as components
 
 # ===============================================================
 # CONFIGURACIÓN DE LA PÁGINA
@@ -29,6 +30,31 @@ st.set_page_config(
     page_title="Predicción de Energía Musical (XGBoost)",
     page_icon="🎧",
     layout="wide",
+)
+
+# Evita que Chrome/Edge traduzcan la página: la traducción automática
+# muta el DOM que React gestiona y provoca el crash de
+# "Failed to execute 'removeChild' on 'Node'" (facebook/react#11538).
+components.html(
+    """
+    <script>
+    (function () {
+      try {
+        var doc = window.parent.document;
+        doc.documentElement.setAttribute("lang", "es");
+        doc.documentElement.setAttribute("translate", "no");
+        doc.documentElement.classList.add("notranslate");
+        if (!doc.querySelector('meta[name="google"]')) {
+          var meta = doc.createElement("meta");
+          meta.name = "google";
+          meta.content = "notranslate";
+          doc.head.appendChild(meta);
+        }
+      } catch (e) {}
+    })();
+    </script>
+    """,
+    height=0,
 )
 
 st.markdown(

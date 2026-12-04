@@ -217,6 +217,16 @@ streamlit run "ML_Specialist/app.py"
 
 Requiere haber entrenado antes (genera `models/xgboost.pkl` y `models/preprocess.pkl`). La app aplica exactamente el mismo preprocesamiento del entrenamiento (relleno, codificación de géneros y escalado), permite subir un CSV o ingresar canciones manualmente, muestra las métricas reales de `reports/resultados_modelos.json` y ofrece predicciones con visualizaciones.
 
+#### Nota técnica: prevención del crash `removeChild`
+
+La app inyecta `lang="es"`, `translate="no"` y `<meta name="google" content="notranslate">` en el documento de Streamlit. Sin esto, la traducción automática de Chrome/Edge (activada porque Streamlit declara `lang="en"`) muta el DOM que React gestiona y la pantalla se rompe con:
+
+```
+NotFoundError: Failed to execute 'removeChild' on 'Node'
+```
+
+Es un problema conocido de React ([facebook/react#11538](https://github.com/facebook/react/issues/11538)), no del modelo ni del pipeline. Si el error persiste en tu navegador, prueba en modo incógnito con extensiones desactivadas.
+
 ---
 
 ### Convenciones de Nombres
