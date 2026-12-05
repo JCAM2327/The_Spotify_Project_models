@@ -14,7 +14,9 @@ Autor: José Mondragón (ML Specialist)
 """
 
 import json
+from io import BytesIO
 from pathlib import Path
+from string import Template
 
 import joblib
 import pandas as pd
@@ -57,24 +59,36 @@ components.html(
     height=0,
 )
 
-st.markdown(
+# ===============================================================
+# TEMA CLARO / OSCURO
+# ===============================================================
+
+if "tema" not in st.session_state:
+    consulta = st.query_params.get("tema", "").lower()
+    st.session_state.tema = "Oscuro" if consulta == "oscuro" else "Claro"
+
+TEMA_OSCURO = st.session_state.tema == "Oscuro"
+
+CSS_BASE = Template(
     """
     <style>
-    /* Fondo general (respaldo si no se lee config.toml) */
-    .stApp { background-color: #f5f7fa; }
-
     /* Tipografía: títulos más compactos */
     h1 { letter-spacing: -0.02em; }
     h2, h3 { letter-spacing: -0.01em; }
 
     /* Tarjetas de métricas */
     [data-testid="stMetric"] {
-        background: #ffffff;
-        border: 1px solid #e3e8ee;
+        background: $card;
+        border: 1px solid $border;
         border-radius: 12px;
         padding: 1rem 1.25rem;
-        box-shadow: 0 1px 3px rgba(15, 20, 25, 0.06);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
     }
+    [data-testid="stMetric"] label,
+    [data-testid="stMetricLabel"] { color: $muted !important; }
+    [data-testid="stMetric"] [data-testid="stMetricValue"],
+    [data-testid="stMetricValue"],
+    [data-testid="stMetric"] .stMetricValue { color: $text !important; }
 
     /* Botones: verde Spotify con foco visible */
     .stButton > button {
@@ -95,21 +109,174 @@ st.markdown(
     }
 
     /* Pestañas: activa en verde */
-    [role="tab"] { font-weight: 600; }
-    [aria-selected="true"] { color: #1DB954; }
+    [role="tab"] { font-weight: 600; color: $muted !important; }
+    [aria-selected="true"] { color: #1DB954 !important; }
+    [role="tablist"] { border-color: $border !important; }
 
     /* Enlaces en verde de marca */
     a { color: #1DB954; }
 
     /* Tablas y dataframes con bordes suaves */
     [data-testid="stDataFrame"] {
-        border: 1px solid #e3e8ee;
+        border: 1px solid $border;
         border-radius: 8px;
+        overflow: hidden;
     }
+
+    /* Separadores */
+    hr { border-color: $border !important; }
+
+    /* Ajustes solo en modo oscuro */
+    $extra
     </style>
-    """,
-    unsafe_allow_html=True,
+    """
 )
+
+CSS_DARK_EXTRA = """
+    .stApp { background-color: #0f1419 !important; color: #e6e9ee !important; }
+    .stApp header[data-testid="stHeader"] { background: transparent !important; }
+
+    /* Texto general */
+    .stApp p, .stApp li, .stApp label, .stApp h1, .stApp h2, .stApp h3,
+    .stApp h4, .stApp h5, .stApp h6, .stApp legend {
+        color: #e6e9ee !important;
+    }
+    [data-testid="stMarkdownCaption"], [data-testid="stCaptionContainer"] {
+        color: #93a4b8 !important;
+    }
+    .stApp small { color: #93a4b8 !important; }
+
+    /* Sidebar */
+    [data-testid="stSidebar"] {
+        background-color: #131c26 !important;
+        border-right: 1px solid #1e2a36;
+    }
+    [data-testid="stSidebar"] .stMarkdown p,
+    [data-testid="stSidebar"] label { color: #cbd5e1 !important; }
+
+    /* Alertas e información */
+    [data-testid="stAlertContainer"],
+    [data-testid="stAlert"],
+    [data-testid="stAlert"] > div {
+        background-color: #1b2735 !important;
+        border-color: #2a3846 !important;
+    }
+    [data-testid="stAlert"] {
+        color: #e6e9ee !important;
+        border: 1px solid #2a3846 !important;
+    }
+    [data-testid="stAlert"] p,
+    [data-testid="stAlert"] span,
+    [data-testid="stAlert"] [data-testid="stMarkdownContainer"] {
+        color: #e6e9ee !important;
+    }
+
+    /* Inputs de formulario */
+    [data-baseweb="input"], [data-baseweb="textarea"] {
+        background-color: #16202c !important;
+        border-color: #2a3846 !important;
+    }
+    [data-baseweb="input"] input, [data-baseweb="textarea"] textarea {
+        color: #e6e9ee !important;
+    }
+    [data-baseweb="select"] > div {
+        background-color: #16202c !important;
+        border-color: #2a3846 !important;
+        color: #e6e9ee !important;
+    }
+    [data-baseweb="select"] input { color: #e6e9ee !important; }
+    [role="listbox"] {
+        background-color: #16202c !important;
+        border-color: #2a3846 !important;
+    }
+    [role="option"] { color: #e6e9ee !important; }
+    [role="option"]:hover, [role="option"][aria-selected="true"] {
+        background-color: #1e293b !important;
+    }
+
+    /* Slider */
+    [data-baseweb="slider"] [data-baseweb="thumb"] { background-color: #1DB954 !important; }
+    [data-baseweb="slider"] div[role="presentation"] { background-color: #334155 !important; }
+
+    /* File uploader */
+    [data-testid="stFileUploader"] {
+        background-color: #16202c !important;
+        border-color: #2a3846 !important;
+    }
+    [data-testid="stFileUploader"] section {
+        background-color: #0f1419 !important;
+        border-color: #475569 !important;
+    }
+    [data-testid="stFileUploader"] p, [data-testid="stFileUploader"] span,
+    [data-testid="stFileUploader"] small { color: #93a4b8 !important; }
+
+    /* Botones secundarios (descargas, subir archivos) */
+    [data-testid="stDownloadButton"] > button,
+    [data-testid="stFileUploader"] button {
+        background-color: #1e293b !important;
+        color: #e6e9ee !important;
+        border: 1px solid #334155 !important;
+    }
+    [data-testid="stDownloadButton"] > button:hover,
+    [data-testid="stFileUploader"] button:hover {
+        background-color: #273449 !important;
+        color: #ffffff !important;
+        border-color: #475569 !important;
+    }
+
+    /* Expanders */
+    [data-testid="stExpander"] {
+        background-color: #16202c !important;
+        border: 1px solid #2a3846 !important;
+    }
+    [data-testid="stExpander"] summary { color: #e6e9ee !important; }
+
+    /* Dataframes / tablas */
+    [data-testid="stDataFrame"],
+    [data-testid="stTable"] {
+        background-color: #16202c !important;
+    }
+    [data-testid="stDataFrame"] .glide-data-editor {
+        background-color: #16202c !important;
+    }
+    [data-testid="stDataFrame"] [role="row"],
+    [data-testid="stDataFrame"] [role="columnheader"],
+    [data-testid="stDataFrame"] [role="gridcell"] {
+        color: #e6e9ee !important;
+    }
+
+    /* Código en línea */
+    .stApp code {
+        background-color: #1b2735 !important;
+        color: #a7f3d0 !important;
+    }
+
+    /* Footer */
+    [data-testid="stMarkdown"] div[style*="text-align:center"] {
+        color: #64748b !important;
+    }
+"""
+
+
+def css_tema(oscuro: bool) -> str:
+    if oscuro:
+        return CSS_BASE.safe_substitute(
+            card="#16202c",
+            border="#2a3846",
+            text="#f1f5f9",
+            muted="#93a4b8",
+            extra=CSS_DARK_EXTRA,
+        )
+    return CSS_BASE.safe_substitute(
+        card="#ffffff",
+        border="#e3e8ee",
+        text="#0f1419",
+        muted="#5b6575",
+        extra="",
+    )
+
+
+st.markdown(css_tema(TEMA_OSCURO), unsafe_allow_html=True)
 
 # ===============================================================
 # CONFIGURACIÓN GLOBAL
@@ -124,6 +291,21 @@ GENRES_FALLBACK = [
     "Rock", "Pop", "Electronic", "Hip-Hop", "Jazz",
     "Classical", "Country", "R&B", "Latin", "Other",
 ]
+
+DESCRIPCION_MODELOS = {
+    "Regresión Lineal": "Baseline lineal: simple e interpretable, pero solo captura relaciones proporcionales.",
+    "Random Forest": "Promedio de muchos árboles de decisión: captura relaciones no linealidad sin tanta finura.",
+    "XGBoost": "Boosting por gradientes: corrige los errores de los árboles anteriores; mejor R² y el más estable.",
+}
+
+
+def ruta_muestra() -> Path | None:
+    """Localiza el CSV de ejemplo con independencia del directorio de trabajo."""
+    for base in (Path("."), Path("ML_Specialist")):
+        candidata = base / "ejemplos" / "canciones_ejemplo.csv"
+        if candidata.exists():
+            return candidata
+    return None
 
 
 @st.cache_resource
@@ -145,6 +327,14 @@ def cargar_metricas():
         return json.load(fh)
 
 
+@st.cache_data
+def cargar_muestra_bytes():
+    ruta = ruta_muestra()
+    if ruta is None:
+        return None
+    return ruta.read_bytes()
+
+
 def interpretar_energia(valor):
     """Devuelve etiqueta y color según el valor de energía."""
     if valor >= 0.8:
@@ -159,24 +349,31 @@ def interpretar_energia(valor):
         return "Muy Baja", "#87CEEB"
 
 
-# Paleta de marca para todos los gráficos
-PALETA_MARCA = ["#1DB954", "#0f1419", "#90a4ae", "#ff9800", "#7e57c2"]
+# Paleta de marca para todos los gráficos (según tema activo)
+PALETA_CLARO = ["#1DB954", "#0f1419", "#90a4ae", "#ff9800", "#7e57c2"]
+PALETA_OSCURO = ["#1DB954", "#5eead4", "#90a4ae", "#ff9800", "#7e57c2"]
 ESCALA_VERDE = ["#d9f2e3", "#1DB954", "#0a6b34"]
 
 
-def estilo_grafico(fig, height=380):
-    """Aplica tema limpio y altura fija consistente a un gráfico Plotly."""
+def estilo_grafico(fig, oscuro=False, height=380):
+    """Aplica tema (claro/oscuro) y altura fija consistente a un gráfico Plotly."""
+    texto = "#e6e9ee" if oscuro else "#0f1419"
+    rejilla = "#2a3846" if oscuro else "#e8edf2"
+    hover_bg = "#16202c" if oscuro else "#ffffff"
     fig.update_layout(
         height=height,
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(color="#0f1419", size=13),
+        font=dict(color=texto, size=13),
         margin=dict(l=10, r=10, t=44, b=10),
-        colorway=PALETA_MARCA,
-        hoverlabel=dict(bgcolor="#ffffff", font_color="#0f1419"),
+        colorway=PALETA_OSCURO if oscuro else PALETA_CLARO,
+        hoverlabel=dict(bgcolor=hover_bg, font_color=texto),
+        title_font_color=texto,
     )
-    fig.update_xaxes(gridcolor="#e8edf2", zeroline=False)
-    fig.update_yaxes(gridcolor="#e8edf2", zeroline=False)
+    tick = dict(color=texto)
+    fig.update_xaxes(gridcolor=rejilla, zeroline=False, tickfont=tick, title_font=tick, color=texto)
+    fig.update_yaxes(gridcolor=rejilla, zeroline=False, tickfont=tick, title_font=tick, color=texto)
+    fig.update_coloraxes(colorbar=dict(tickfont=tick))
     return fig
 
 
@@ -229,6 +426,16 @@ def predecir(df_crudo, modelo, prep):
 
 
 # ===============================================================
+# BARRA LATERAL
+# ===============================================================
+
+with st.sidebar:
+    st.markdown("### Apariencia")
+    st.radio("Modo de visualización", ["Claro", "Oscuro"], key="tema", horizontal=True)
+    st.caption("Predictor de energía musical · XGBoost · 6 features")
+    st.markdown("[Código en GitHub](https://github.com/JCAM2327/The_Spotify_Project_models)")
+
+# ===============================================================
 # CARGA DE ARTEFACTOS
 # ===============================================================
 
@@ -248,18 +455,106 @@ if modelo is None or prep is None:
     st.stop()
 
 # ===============================================================
+# CÓMO FUNCIONA + MODELOS ANALIZADOS
+# ===============================================================
+
+st.header("Cómo funciona")
+
+paso1, paso2 = st.columns([1.15, 1])
+
+with paso1:
+    st.markdown(
+        """
+        1. **Entradas (6 features):** `danceability`, `loudness`, `valence`, `tempo`,
+           `release_year` y `main_genre`.
+        2. **Preprocesamiento:** se aplica *exactamente* el pipeline de entrenamiento
+           (relleno de nulos → `LabelEncoder` del género → `StandardScaler`), así no
+           hay fuga de información entre entrenamiento y predicción.
+        3. **Modelo:** el regresor XGBoost estima la **energía** de cada canción en una
+           escala de **0 a 1**.
+        4. **Salida:** por canción, energía estimada + nivel interpretado
+           (*Muy Baja* → *Muy Alta*) según los umbrales del proyecto.
+        """
+    )
+
+metricas = cargar_metricas()
+
+with paso2:
+    st.markdown("**Modelos analizados en el entrenamiento**")
+    if metricas:
+        filas = []
+        for nombre, m in metricas.items():
+            filas.append(
+                {
+                    "Modelo": ("✅ " if nombre == "XGBoost" else "") + nombre,
+                    "R²": round(m["R²"], 3),
+                    "MAE": round(m["MAE"], 3),
+                    "RMSE": round(m["RMSE"], 3),
+                    "CV Std": f"±{m['R²_CV_std']:.4f}",
+                }
+            )
+        df_modelos = pd.DataFrame(filas).sort_values("R²", ascending=False)
+        st.dataframe(df_modelos, hide_index=True, width="stretch")
+        st.caption(
+            "Los tres modelos se entrenaron con las mismas 6 features y validación "
+            "cruzada. XGBoost obtuvo el mejor R² y la menor variación (más estable), "
+            "por eso es el desplegado en esta app."
+        )
+        with st.expander("¿Qué hace cada modelo?"):
+            for nombre, desc in DESCRIPCION_MODELOS.items():
+                if nombre in metricas:
+                    st.markdown(f"- **{nombre}:** {desc}")
+    else:
+        st.caption("Métricas no disponibles: `reports/resultados_modelos.json` no encontrado.")
+
+st.markdown("---")
+
+# ===============================================================
 # INFORMACIÓN DEL MODELO (métricas reales del último entrenamiento)
 # ===============================================================
 
-metricas = cargar_metricas()
+st.markdown("#### Desempeño del modelo (último entrenamiento)")
 
 col1, col2, col3, col4 = st.columns(4)
 if metricas and "XGBoost" in metricas:
     xgb = metricas["XGBoost"]
-    col1.metric("R²", f"{xgb['R²']:.3f}")
-    col2.metric("MAE", f"{xgb['MAE']:.3f}")
-    col3.metric("RMSE", f"{xgb['RMSE']:.3f}")
-    col4.metric("CV Std", f"±{xgb['R²_CV_std']:.4f}")
+    col1.metric(
+        "R²",
+        f"{xgb['R²']:.3f}",
+        help="Proporción de la varianza de la energía real que explica el modelo (0–1). Más cerca de 1 = mejor ajuste.",
+    )
+    col2.metric(
+        "MAE",
+        f"{xgb['MAE']:.3f}",
+        help="Error medio absoluto en la escala de energía (0–1): cuánto se desvía el modelo en promedio del valor real.",
+    )
+    col3.metric(
+        "RMSE",
+        f"{xgb['RMSE']:.3f}",
+        help="Raíz del error cuadrático medio; penaliza más los errores grandes que el MAE.",
+    )
+    col4.metric(
+        "CV Std",
+        f"±{xgb['R²_CV_std']:.4f}",
+        help="Desviación estándar del R² en validación cruzada: cuanto menor, más estable es el modelo entre particiones.",
+    )
+    with st.expander("ℹ️ ¿Qué significan estas métricas?"):
+        st.markdown(
+            f"""
+            - **R² = {xgb['R²']:.3f}:** el modelo explica cerca del
+              {xgb['R²'] * 100:.0f}% de la variación de la energía entre canciones.
+              El resto se debe a factores que las 6 features no capturan.
+            - **MAE = {xgb['MAE']:.3f}:** en promedio la predicción se desvía
+              ~{xgb['MAE']:.3f} puntos en la escala 0–1 (por ejemplo, predice 0.63
+              cuando el real es 0.73).
+            - **RMSE = {xgb['RMSE']:.3f}:** igual que el MAE pero castigando más
+              los errores grandes; si está cerca del MAE no hay predicciones muy
+              desviadas.
+            - **CV Std = ±{xgb['R²_CV_std']:.4f}:** variación del R² entre pliegues
+              de validación cruzada. Un valor chico significa que el desempeño no
+              depende de una partición afortunada de los datos.
+            """
+        )
     st.info(
         "XGBoost fue el modelo con mejor desempeño global en el último "
         f"entrenamiento (R² = {xgb['R²']:.3f}, MAE = {xgb['MAE']:.3f})."
@@ -273,12 +568,17 @@ else:
 
 st.header("1. Ingreso de Datos")
 
-tab1, tab2 = st.tabs(["Subir CSV", "Entrada Manual"])
+tab1, tab2, tab3 = st.tabs(["Subir CSV", "Dataset de ejemplo", "Entrada Manual"])
 
 df = None
 
 with tab1:
     archivo = st.file_uploader("Sube tu archivo CSV con canciones", type=["csv"])
+    st.caption(
+        "Columnas mínimas: `danceability`, `loudness`, `valence`, `tempo`, "
+        "`release_year`, `main_genre`. Opcional: `track_name`, `artist_name` (para "
+        "identificar) y `energy` (valor real, para comparar con la predicción)."
+    )
     if archivo:
         st.session_state["df_entrada"] = pd.read_csv(archivo)
         st.session_state["origen_df"] = f"CSV: {archivo.name}"
@@ -286,6 +586,34 @@ with tab1:
         st.dataframe(st.session_state["df_entrada"].head(5), width="stretch")
 
 with tab2:
+    st.markdown(
+        "Prueba la app sin subir archivos: **40 canciones reales** del dataset "
+        "de entrenamiento, con los 10 géneros representados y energías de extremos "
+        "distintos (0.02 a 0.99)."
+    )
+    muestra_bytes = cargar_muestra_bytes()
+    if muestra_bytes is None:
+        st.warning("No se encontró `ML_Specialist/ejemplos/canciones_ejemplo.csv`.")
+    else:
+        b1, b2 = st.columns(2)
+        with b1:
+            if st.button("Cargar dataset de ejemplo"):
+                st.session_state["df_entrada"] = pd.read_csv(BytesIO(muestra_bytes))
+                st.session_state["origen_df"] = "dataset de ejemplo"
+                st.success("Ejemplo cargado: 40 canciones listas para predecir")
+        with b2:
+            st.download_button(
+                "Descargar CSV de ejemplo",
+                data=muestra_bytes,
+                file_name="canciones_ejemplo.csv",
+                mime="text/csv",
+            )
+        st.caption(
+            "Columnas: `track_name`, `artist_name`, `energy` (valor real), "
+            "`danceability`, `loudness`, `valence`, `tempo`, `release_year`, `main_genre`."
+        )
+
+with tab3:
     st.write("Ingresar una canción manualmente")
     generos = list(prep.get("encoders", {}).get("main_genre").classes_) if prep.get("encoders", {}).get("main_genre") else GENRES_FALLBACK
     c1, c2 = st.columns(2)
@@ -340,10 +668,21 @@ if df is not None:
 
             st.success("✓ Predicciones generadas correctamente")
             columnas_a_mostrar = [
-                c for c in ["track_name", "artist_name", "energy_predicted", "nivel_energia"]
+                c for c in ["track_name", "artist_name", "energy", "energy_predicted", "nivel_energia"]
                 if c in df.columns
             ]
             st.dataframe(df[columnas_a_mostrar], width="stretch")
+            if "energy" in df.columns:
+                st.caption(
+                    "`energy` es el valor real del dataset y `energy_predicted` lo "
+                    f"estima el modelo; la diferencia promedio de este lote es de "
+                    f"{(df['energy'] - df['energy_predicted']).abs().mean():.3f} puntos."
+                )
+            else:
+                st.caption(
+                    "`energy_predicted` va de 0 a 1 y `nivel_energia` traduce ese "
+                    "valor a una categoría legible."
+                )
 
             # =========================================================
             # VISUALIZACIONES ANALÍTICAS
@@ -351,17 +690,40 @@ if df is not None:
             st.markdown("---")
             st.header("3. Visualizaciones Analíticas")
 
+            st.markdown(
+                "Tres vistas complementarias de las predicciones de este lote: "
+                "cómo se **distribuyen**, cómo se comparan **entre géneros** y cómo "
+                "evolucionan **en el tiempo**."
+            )
+
+            # --- Histograma ---
+            st.markdown("#### Distribución de energía predicha")
+            st.markdown(
+                "Cuenta cuántas canciones caen en cada rango de energía (0 a 1). "
+                "Sirve para ver si tu lote es mayormente intenso o mayormente suave."
+            )
             fig_hist = px.histogram(
                 df, x="energy_predicted", nbins=30,
                 title="Distribución de Energía Predicha",
                 color_discrete_sequence=["#1DB954"],
             )
-            st.plotly_chart(estilo_grafico(fig_hist), width="stretch")
+            st.plotly_chart(estilo_grafico(fig_hist, TEMA_OSCURO), width="stretch")
+            st.caption(
+                "Cómo leerlo: cada barra es un tramo de 1/30 de la escala; cuanto "
+                "más alta, más canciones tienen esa energía. Picos a la derecha = "
+                "lote intenso; a la izquierda = lote relajado."
+            )
 
+            # --- Energía por género ---
             if "main_genre" in df.columns:
+                st.markdown("#### Promedio de energía por género")
+                st.markdown(
+                    "Agrupa las predicciones por `main_genre` y promedia: permite "
+                    "comparar qué géneros de tu dataset suena más intenso según el modelo."
+                )
                 df_gen = df.copy()
-                if df_gen["main_genre"].dtype != "object":
-                    inverso = {v: k for k, v in enumerate(generos)}
+                if pd.api.types.is_numeric_dtype(df_gen["main_genre"]):
+                    inverso = dict(enumerate(generos))
                     df_gen["main_genre"] = df_gen["main_genre"].map(
                         lambda x: inverso.get(x, x)
                     )
@@ -371,9 +733,20 @@ if df is not None:
                     color="energy_predicted", color_continuous_scale=ESCALA_VERDE,
                     title="Promedio de Energía por Género",
                 )
-                st.plotly_chart(estilo_grafico(fig_gen), width="stretch")
+                st.plotly_chart(estilo_grafico(fig_gen, TEMA_OSCURO), width="stretch")
+                st.caption(
+                    "Cómo leerlo: la altura de cada barra es la energía media de ese "
+                    "género y el tono de verde refuerza el valor (más oscuro = más "
+                    "energía). Géneros sin canciones no aparecen."
+                )
 
+            # --- Tendencia temporal ---
             if "release_year" in df.columns:
+                st.markdown("#### Tendencia temporal de energía")
+                st.markdown(
+                    "Promedia las predicciones por `release_year` para ver cómo cambió "
+                    "la intensidad de las canciones a lo largo de los años en tu lote."
+                )
                 fig_line = px.line(
                     df.groupby("release_year")["energy_predicted"].mean().reset_index(),
                     x="release_year", y="energy_predicted",
@@ -381,7 +754,12 @@ if df is not None:
                     markers=True,
                 )
                 fig_line.update_traces(line_color="#1DB954", line_width=3)
-                st.plotly_chart(estilo_grafico(fig_line), width="stretch")
+                st.plotly_chart(estilo_grafico(fig_line, TEMA_OSCURO), width="stretch")
+                st.caption(
+                    "Cómo leerlo: cada punto es el promedio de un año; subidas = años "
+                    "más intensos, bajadas = años más suaves. Saltos bruscos suelen "
+                    "ser años con pocas canciones en el lote."
+                )
 
             # =========================================================
             # INTERPRETACIÓN AUTOMÁTICA
@@ -391,6 +769,10 @@ if df is not None:
             promedio = df["energy_predicted"].mean()
             etiqueta, _ = interpretar_energia(promedio)
             st.markdown(f"**Nivel promedio de energía:** {etiqueta} ({promedio:.3f})")
+            st.caption(
+                "Umbrales: <0.2 Muy Baja · 0.2–0.4 Baja · 0.4–0.6 Media · "
+                "0.6–0.8 Alta · ≥0.8 Muy Alta."
+            )
 
             if promedio > 0.7:
                 st.success("Tu dataset contiene canciones mayormente intensas y enérgicas.")
@@ -399,10 +781,16 @@ if df is not None:
             else:
                 st.warning("Tu dataset es balanceado en intensidad musical.")
 
+            st.caption(
+                "Estas son estimaciones del modelo a partir de 6 features, no una "
+                "medida acústica de laboratorio; sirven para comparar y explorar, "
+                "no para afirmaciones formales."
+            )
+
         except Exception as e:
             st.error(f"No se pudo generar la predicción: {e}")
 else:
-    st.info("👆 Sube un archivo CSV o ingresa una canción manualmente para comenzar.")
+    st.info("👆 Sube un archivo CSV, carga el dataset de ejemplo o ingresa una canción manualmente para comenzar.")
 
 # ===============================================================
 # FOOTER

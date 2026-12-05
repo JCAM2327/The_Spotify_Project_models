@@ -41,3 +41,4 @@ Thumbs.db
 !data/processed/.gitkeep
 !models/.gitkeep
 !reports/figures/.gitkeep
+!ejemplos/*.csv
