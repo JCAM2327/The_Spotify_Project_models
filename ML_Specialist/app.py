@@ -29,7 +29,7 @@ import streamlit.components.v1 as components
 # ===============================================================
 
 st.set_page_config(
-    page_title="Predicción de Energía Musical (XGBoost)",
+    page_title="¿Qué tan intensa es una canción?",
     page_icon="🎧",
     layout="wide",
 )
@@ -547,17 +547,26 @@ def predecir(df_crudo, modelo, prep):
 with st.sidebar:
     st.markdown("### Apariencia")
     st.radio("Modo de visualización", ["Claro", "Oscuro"], key="tema", horizontal=True)
-    st.caption("Predictor de energía musical · XGBoost · 6 features")
+    st.caption("Predicción de intensidad musical · XGBoost")
+    st.caption(
+        "La primera carga puede tardar unos segundos: la app gratuita se duerme "
+        "cuando nadie la visita."
+    )
     st.markdown("[Código en GitHub](https://github.com/JCAM2327/The_Spotify_Project_models)")
 
 # ===============================================================
 # CARGA DE ARTEFACTOS
 # ===============================================================
 
-modelo, prep = cargar_modelo_y_preproceso()
+with st.spinner("Preparando el modelo... puede tardar unos segundos la primera vez."):
+    modelo, prep = cargar_modelo_y_preproceso()
 
-st.title("Predictor de Energía Musical - XGBoost")
-st.markdown("### Proyecto ML Specialist | Spotify Music Intensity")
+st.title("¿Qué tan intensa puede sonar una canción?")
+st.markdown(
+    "Esta app estima la **energía** (intensidad) de una canción en una escala de "
+    "**0 a 10** a partir de 6 de sus características. Elige una canción de ejemplo "
+    "o escribe la tuya y presiona **Predecir**."
+)
 st.markdown("---")
 
 if modelo is None or prep is None:
@@ -570,118 +579,43 @@ if modelo is None or prep is None:
     st.stop()
 
 # ===============================================================
-# CÓMO FUNCIONA + MODELOS ANALIZADOS
+# CÓMO FUNCIONA (lenguaje simple)
 # ===============================================================
-
-st.header("Cómo funciona")
-
-paso1, paso2 = st.columns([1.15, 1])
-
-with paso1:
-    st.markdown(
-        """
-        1. **Entradas (6 features):** `danceability`, `loudness`, `valence`, `tempo`,
-           `release_year` y `main_genre`.
-        2. **Preprocesamiento:** se aplica *exactamente* el pipeline de entrenamiento
-           (relleno de nulos → `LabelEncoder` del género → `StandardScaler`), así no
-           hay fuga de información entre entrenamiento y predicción.
-        3. **Modelo:** el regresor XGBoost estima la **energía** de cada canción en una
-           escala de **0 a 1**.
-        4. **Salida:** por canción, energía estimada + nivel interpretado
-           (*Muy Baja* → *Muy Alta*) según los umbrales del proyecto.
-        """
-    )
 
 metricas = cargar_metricas()
 
-with paso2:
-    st.markdown("**Modelos analizados en el entrenamiento**")
-    if metricas:
-        filas = []
-        for nombre, m in metricas.items():
-            filas.append(
-                {
-                    "Modelo": ("✅ " if nombre == "XGBoost" else "") + nombre,
-                    "R²": round(m["R²"], 3),
-                    "MAE": round(m["MAE"], 3),
-                    "RMSE": round(m["RMSE"], 3),
-                    "CV Std": f"±{m['R²_CV_std']:.4f}",
-                }
-            )
-        df_modelos = pd.DataFrame(filas).sort_values("R²", ascending=False)
-        st.dataframe(df_modelos, hide_index=True, width="stretch")
-        st.caption(
-            "Los tres modelos se entrenaron con las mismas 6 features y validación "
-            "cruzada. XGBoost obtuvo el mejor R² y la menor variación (más estable), "
-            "por eso es el desplegado en esta app."
-        )
-        with st.expander("¿Qué hace cada modelo?"):
-            for nombre, desc in DESCRIPCION_MODELOS.items():
-                if nombre in metricas:
-                    st.markdown(f"- **{nombre}:** {desc}")
-    else:
-        st.caption("Métricas no disponibles: `reports/resultados_modelos.json` no encontrado.")
+st.header("¿Cómo funciona?")
+st.markdown(
+    """
+    1. **Eliges una canción:** usa el ejemplo que ya está cargado, sube un archivo
+       con varias canciones o escribe los datos de una a mano.
+    2. **Presionas Predecir:** el modelo mira 6 características (bailabilidad,
+       volumen, ánimo, ritmo, año y género) y estima qué tan intensa es.
+    3. **Ves el resultado:** un puntaje de **0 a 10** y una categoría fácil de
+       leer, desde *muy suave* hasta *muy intensa*.
+    """
+)
+st.caption(
+    "Detrás hay un modelo de machine learning (XGBoost) entrenado con miles de "
+    "canciones. Si quieres ver cómo se entrenó, el código está en "
+    "[GitHub](https://github.com/JCAM2327/The_Spotify_Project_models)."
+)
 
 st.markdown("---")
-
-# ===============================================================
-# INFORMACIÓN DEL MODELO (métricas reales del último entrenamiento)
-# ===============================================================
-
-st.markdown("#### Desempeño del modelo (último entrenamiento)")
-
-col1, col2, col3, col4 = st.columns(4)
-if metricas and "XGBoost" in metricas:
-    xgb = metricas["XGBoost"]
-    col1.metric(
-        "R²",
-        f"{xgb['R²']:.3f}",
-        help="Proporción de la varianza de la energía real que explica el modelo (0–1). Más cerca de 1 = mejor ajuste.",
-    )
-    col2.metric(
-        "MAE",
-        f"{xgb['MAE']:.3f}",
-        help="Error medio absoluto en la escala de energía (0–1): cuánto se desvía el modelo en promedio del valor real.",
-    )
-    col3.metric(
-        "RMSE",
-        f"{xgb['RMSE']:.3f}",
-        help="Raíz del error cuadrático medio; penaliza más los errores grandes que el MAE.",
-    )
-    col4.metric(
-        "CV Std",
-        f"±{xgb['R²_CV_std']:.4f}",
-        help="Desviación estándar del R² en validación cruzada: cuanto menor, más estable es el modelo entre particiones.",
-    )
-    with st.expander("ℹ️ ¿Qué significan estas métricas?"):
-        st.markdown(
-            f"""
-            - **R² = {xgb['R²']:.3f}:** el modelo explica cerca del
-              {xgb['R²'] * 100:.0f}% de la variación de la energía entre canciones.
-              El resto se debe a factores que las 6 features no capturan.
-            - **MAE = {xgb['MAE']:.3f}:** en promedio la predicción se desvía
-              ~{xgb['MAE']:.3f} puntos en la escala 0–1 (por ejemplo, predice 0.63
-              cuando el real es 0.73).
-            - **RMSE = {xgb['RMSE']:.3f}:** igual que el MAE pero castigando más
-              los errores grandes; si está cerca del MAE no hay predicciones muy
-              desviadas.
-            - **CV Std = ±{xgb['R²_CV_std']:.4f}:** variación del R² entre pliegues
-              de validación cruzada. Un valor chico significa que el desempeño no
-              depende de una partición afortunada de los datos.
-            """
-        )
-    st.info(
-        "XGBoost fue el modelo con mejor desempeño global en el último "
-        f"entrenamiento (R² = {xgb['R²']:.3f}, MAE = {xgb['MAE']:.3f})."
-    )
-else:
-    st.caption("Métricas no disponibles: `reports/resultados_modelos.json` no encontrado.")
 
 # ===============================================================
 # ENTRADA DE DATOS
 # ===============================================================
 
 st.header("1. Ingreso de Datos")
+
+# Ejemplo precargado: la app siempre arranca con datos listos para predecir
+# sin que el visitante tenga que subir nada ni entender la interfaz.
+if "df_entrada" not in st.session_state:
+    muestra_inicial = cargar_muestra_bytes()
+    if muestra_inicial is not None:
+        st.session_state["df_entrada"] = pd.read_csv(BytesIO(muestra_inicial))
+        st.session_state["origen_df"] = "dataset de ejemplo (listo para probar)"
 
 tab1, tab2, tab3 = st.tabs(["Subir CSV", "Dataset de ejemplo", "Entrada Manual"])
 
@@ -735,12 +669,24 @@ with tab3:
     with c1:
         track = st.text_input("Nombre", "Mi Canción Nueva")
         artist = st.text_input("Artista", "Artista Ejemplo")
-        dance = st.slider("Danceability", 0.0, 1.0, 0.75, 0.01)
-        loud = st.slider("Loudness (dB)", -60.0, 0.0, -5.0, 0.1)
+        dance = st.slider(
+            "Bailabilidad", 0.0, 1.0, 0.75, 0.01,
+            help="Qué tan bailable es la canción (0 = nada bailable, 1 = muy bailable).",
+        )
+        loud = st.slider(
+            "Volumen (dB)", -60.0, 0.0, -5.0, 0.1,
+            help="Qué tan fuerte suena: más cercano a 0 = más fuerte.",
+        )
     with c2:
-        val = st.slider("Valence", 0.0, 1.0, 0.68, 0.01)
-        tempo = st.number_input("Tempo (BPM)", 40, 250, 128)
-        year = st.number_input("Año", 1960, 2025, 2024)
+        val = st.slider(
+            "Ánimo (valence)", 0.0, 1.0, 0.68, 0.01,
+            help="Qué tan alegre o melancólica suena (0 = melancólica, 1 = alegre).",
+        )
+        tempo = st.number_input(
+            "Ritmo (BPM)", 40, 250, 128,
+            help="Pulsos por minuto: canciones lentas ~70, rápidas ~140.",
+        )
+        year = st.number_input("Año de lanzamiento", 1960, 2025, 2024)
     genre = st.selectbox("Género musical", generos)
 
     if st.button("Agregar canción manual"):
@@ -760,19 +706,19 @@ with tab3:
 
 df = st.session_state.get("df_entrada")
 if df is not None:
-    st.caption(f"Datos listos: **{st.session_state.get('origen_df', '')}**")
+    st.caption(f"Datos listos: **{st.session_state.get('origen_df', '')}** · {len(df):,} canción(es)")
 
 # ===============================================================
 # PREDICCIÓN
 # ===============================================================
 
 st.markdown("---")
-st.header("2. Predicción de Energía")
+st.header("2. Predecir intensidad")
 
 if df is not None:
-    if st.button("Generar Predicción", width="stretch"):
+    if st.button("Predecir intensidad", width="stretch"):
         try:
-            with st.spinner("Calculando predicción..."):
+            with st.spinner("Calculando la intensidad de tu canción..."):
                 pred, avisos = predecir(df, modelo, prep)
             for aviso in avisos:
                 st.warning(aviso)
@@ -780,22 +726,44 @@ if df is not None:
             df = df.copy()
             df["energy_predicted"] = pred
             df["nivel_energia"] = [interpretar_energia(p)[0] for p in pred]
+            df["puntaje_10"] = (df["energy_predicted"] * 10).round(1)
 
-            st.success("✓ Predicciones generadas correctamente")
+            # --- Resultado principal, en lenguaje llano ---
+            promedio = df["energy_predicted"].mean()
+            etiqueta, _ = interpretar_energia(promedio)
+            puntaje = promedio * 10
+
+            st.success("✓ Predicción lista")
+            if len(df) == 1:
+                st.markdown(
+                    f"### Esta canción suena **{etiqueta.lower()}**: "
+                    f"**{puntaje:.1f}/10**"
+                )
+            else:
+                st.markdown(
+                    f"### En promedio, tus canciones suenan **{etiqueta.lower()}**: "
+                    f"**{puntaje:.1f}/10**"
+                )
+            st.caption(
+                "0 = muy suave · 5 = intensidad media · 10 = muy intensa. "
+                "Es una estimación del modelo, no una medición acústica."
+            )
+
+            st.markdown("#### Detalle por canción")
             columnas_a_mostrar = [
-                c for c in ["track_name", "artist_name", "energy", "energy_predicted", "nivel_energia"]
+                c for c in ["track_name", "artist_name", "energy", "puntaje_10", "nivel_energia"]
                 if c in df.columns
             ]
             st.dataframe(df[columnas_a_mostrar], width="stretch")
             if "energy" in df.columns:
                 st.caption(
-                    "`energy` es el valor real del dataset y `energy_predicted` lo "
+                    "`energy` es el valor real del dataset y `puntaje_10` lo "
                     f"estima el modelo; la diferencia promedio de este lote es de "
-                    f"{(df['energy'] - df['energy_predicted']).abs().mean():.3f} puntos."
+                    f"{(df['energy'] - df['energy_predicted']).abs().mean() * 10:.1f} puntos."
                 )
             else:
                 st.caption(
-                    "`energy_predicted` va de 0 a 1 y `nivel_energia` traduce ese "
+                    "`puntaje_10` va de 0 a 10 y `nivel_energia` traduce ese "
                     "valor a una categoría legible."
                 )
 
@@ -880,13 +848,14 @@ if df is not None:
             # INTERPRETACIÓN AUTOMÁTICA — HALLAZGO DESTACADO
             # =========================================================
             st.markdown("---")
-            st.header("4. Interpretación Automática")
+            st.header("4. Qué significa el resultado")
             st.markdown(
                 "Qué concluye el modelo sobre el lote que acabas de predecir."
             )
 
             promedio = float(df["energy_predicted"].mean())
             etiqueta, _ = interpretar_energia(promedio)
+            puntaje = promedio * 10
 
             # Distribución de niveles en este lote (todas las categorías)
             orden_niveles = ["Muy Baja", "Baja", "Media", "Alta", "Muy Alta"]
@@ -909,17 +878,17 @@ if df is not None:
                 <div class="p-hallazgo">
                   <div class="p-hallazgo-eyebrow">Hallazgo destacado de este lote</div>
                   <div class="p-hallazgo-valor">
-                    Energía promedio: {etiqueta}
-                    <span class="p-hallazgo-num">{promedio:.3f}</span>
-                    <span class="p-hallazgo-rango">en la escala 0–1</span>
+                    Intensidad promedio: {etiqueta}
+                    <span class="p-hallazgo-num">{puntaje:.1f}/10</span>
+                    <span class="p-hallazgo-rango">en la escala 0–10</span>
                   </div>
                   <div class="p-scale">
                     <div class="p-scale-track"></div>
                     <div class="p-scale-marker" style="left:{posicion:.1f}%"></div>
                   </div>
                   <div class="p-scale-ticks">
-                    <span>0 · Muy Baja</span><span>0.2</span><span>0.4</span>
-                    <span>0.6</span><span>0.8</span><span>1 · Muy Alta</span>
+                    <span>0 · Muy Baja</span><span>2</span><span>4</span>
+                    <span>6</span><span>8</span><span>10 · Muy Alta</span>
                   </div>
                   <div class="p-hallazgo-conteo">
                     Nivel por canción: {" · ".join(partes)}
@@ -930,25 +899,68 @@ if df is not None:
             )
 
             if promedio > 0.7:
-                st.success("Tu dataset contiene canciones mayormente intensas y enérgicas.")
+                st.success("Tus canciones son mayormente intensas y enérgicas.")
             elif promedio < 0.4:
-                st.info("Tu dataset tiene tendencia hacia canciones más suaves y relajadas.")
+                st.info("Tus canciones tienden a ser más suaves y relajadas.")
             else:
-                st.warning("Tu dataset es balanceado en intensidad musical.")
+                st.warning("Tus canciones están balanceadas: hay de todo.")
 
             st.caption(
-                "**Nota metodológica:** estas son estimaciones del modelo XGBoost a "
-                "partir de 6 features (`danceability`, `loudness`, `valence`, `tempo`, "
-                "`release_year` y `main_genre`), no una medida acústica de laboratorio. "
-                "Sirven para comparar y explorar tu lote, no para afirmaciones formales "
-                "sobre canciones individuales. Umbrales de la escala: <0.2 Muy Baja · "
-                "0.2–0.4 Baja · 0.4–0.6 Media · 0.6–0.8 Alta · ≥0.8 Muy Alta."
+                "Estas son estimaciones del modelo a partir de 6 características "
+                "musicales; sirven para comparar y explorar, no para afirmaciones "
+                "formales. Umbrales de la escala: 0–2 Muy Baja · 2–4 Baja · "
+                "4–6 Media · 6–8 Alta · 8–10 Muy Alta."
             )
 
         except Exception as e:
             st.error(f"No se pudo generar la predicción: {e}")
 else:
     st.info("👆 Sube un archivo CSV, carga el dataset de ejemplo o ingresa una canción manualmente para comenzar.")
+
+# ===============================================================
+# DETALLES TÉCNICOS (al final, para quien quiera profundizar)
+# ===============================================================
+
+st.markdown("---")
+with st.expander("🔬 Detalles técnicos del modelo (opcional)"):
+    st.markdown(
+        """
+        - **Modelo:** XGBoost entrenado con 6 características: `danceability`,
+          `loudness`, `valence`, `tempo`, `release_year` y `main_genre`.
+        - **Preprocesamiento:** relleno de nulos → codificación del género →
+          escalado, exactamente igual que en el entrenamiento.
+        - **Salida:** energía estimada de 0 a 1, mostrada como puntaje de 0 a 10.
+        """
+    )
+    if metricas and "XGBoost" in metricas:
+        xgb = metricas["XGBoost"]
+        col1, col2, col3, col4 = st.columns(4)
+        col1.metric("R²", f"{xgb['R²']:.3f}", help="Proporción de la varianza real que explica el modelo (0–1). Más cerca de 1 = mejor ajuste.")
+        col2.metric("MAE", f"{xgb['MAE']:.3f}", help="Error medio absoluto en la escala 0–1.")
+        col3.metric("RMSE", f"{xgb['RMSE']:.3f}", help="Raíz del error cuadrático medio; penaliza más los errores grandes.")
+        col4.metric("CV Std", f"±{xgb['R²_CV_std']:.4f}", help="Variación del R² en validación cruzada: cuanto menor, más estable.")
+        st.caption(
+            f"XGBoost fue el mejor modelo del último entrenamiento "
+            f"(R² = {xgb['R²']:.3f}, MAE = {xgb['MAE']:.3f})."
+        )
+        with st.expander("Comparación con los otros modelos"):
+            filas = []
+            for nombre, m in metricas.items():
+                filas.append(
+                    {
+                        "Modelo": ("✅ " if nombre == "XGBoost" else "") + nombre,
+                        "R²": round(m["R²"], 3),
+                        "MAE": round(m["MAE"], 3),
+                        "RMSE": round(m["RMSE"], 3),
+                        "CV Std": f"±{m['R²_CV_std']:.4f}",
+                    }
+                )
+            st.dataframe(pd.DataFrame(filas).sort_values("R²", ascending=False), hide_index=True, width="stretch")
+            for nombre, desc in DESCRIPCION_MODELOS.items():
+                if nombre in metricas:
+                    st.markdown(f"- **{nombre}:** {desc}")
+    else:
+        st.caption("Métricas no disponibles: `reports/resultados_modelos.json` no encontrado.")
 
 # ===============================================================
 # FOOTER
@@ -958,7 +970,8 @@ st.markdown("---")
 st.markdown(
     """
     <div style='text-align:center;color:#8a94a6;font-size:0.85rem;padding:1rem 0 2.5rem;'>
-        ⚡ Predictor de Energía Musical · Proyecto ML Specialist — Spotify Intensity Analysis
+        🎧 Predicción de intensidad musical ·
+        <a href="https://github.com/JCAM2327/The_Spotify_Project_models">Código en GitHub</a>
     </div>
     """,
     unsafe_allow_html=True,
