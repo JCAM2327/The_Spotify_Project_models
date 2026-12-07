@@ -90,11 +90,11 @@ CSS_BASE = Template(
     [data-testid="stMetricValue"],
     [data-testid="stMetric"] .stMetricValue { color: $text !important; }
 
-    /* Botones: verde Spotify con foco visible */
+    /* Botones: verde Spotify con texto oscuro (contraste AA) */
     .stButton > button {
         background-color: #1DB954;
-        color: white;
-        font-weight: 600;
+        color: #08281a;
+        font-weight: 700;
         border-radius: 8px;
         padding: 0.5rem 2rem;
         border: none;
@@ -102,19 +102,24 @@ CSS_BASE = Template(
     }
     .stButton > button:hover {
         background-color: #1ed760;
-        color: white;
+        color: #08281a;
     }
     .stButton > button:focus {
         box-shadow: 0 0 0 2px rgba(29, 185, 84, 0.35);
     }
 
-    /* Pestañas: activa en verde */
+    /* Pestañas: activa en verde de acento */
     [role="tab"] { font-weight: 600; color: $muted !important; }
-    [aria-selected="true"] { color: #1DB954 !important; }
+    [aria-selected="true"] { color: $accent !important; }
     [role="tablist"] { border-color: $border !important; }
 
-    /* Enlaces en verde de marca */
-    a { color: #1DB954; }
+    /* Enlaces en verde de acento (legible en ambos temas) */
+    a { color: $accent !important; }
+
+    /* Footer legible en ambos temas */
+    div[style*="text-align"] {
+        color: $muted !important;
+    }
 
     /* Tablas y dataframes con bordes suaves */
     [data-testid="stDataFrame"] {
@@ -125,6 +130,98 @@ CSS_BASE = Template(
 
     /* Separadores */
     hr { border-color: $border !important; }
+
+    /* Tarjeta de hallazgo (sección 4) */
+    .p-hallazgo {
+        background: $card;
+        border: 1px solid $border;
+        border-left: 4px solid #1DB954;
+        border-radius: 14px;
+        padding: 1.1rem 1.4rem;
+        margin: 0.4rem 0 0.9rem;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+    .p-hallazgo-eyebrow {
+        font-size: 0.7rem;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: $accent;
+        margin-bottom: 0.45rem;
+    }
+    .p-hallazgo-valor {
+        color: $text;
+        font-size: 1.15rem;
+        font-weight: 700;
+        line-height: 1.35;
+    }
+    .p-hallazgo-num {
+        color: $accent;
+        margin-left: 0.5rem;
+        font-variant-numeric: tabular-nums;
+    }
+    .p-hallazgo-rango {
+        color: $muted;
+        font-size: 0.8rem;
+        font-weight: 600;
+        margin-left: 0.4rem;
+    }
+    .p-scale {
+        position: relative;
+        margin-top: 1.1rem;
+        height: 12px;
+    }
+    .p-scale-track {
+        height: 12px;
+        border-radius: 999px;
+        background: linear-gradient(
+            90deg,
+            #87CEEB 0%, #87CEEB 20%,
+            #90EE90 20%, #90EE90 40%,
+            #FFD700 40%, #FFD700 60%,
+            #FFA500 60%, #FFA500 80%,
+            #FF4B4B 80%, #FF4B4B 100%
+        );
+    }
+    .p-scale-marker {
+        position: absolute;
+        top: -4px;
+        width: 4px;
+        height: 20px;
+        background: $text;
+        border: 2px solid $card;
+        border-radius: 3px;
+        transform: translateX(-50%);
+        box-shadow: 0 0 0 1px $border;
+    }
+    .p-scale-ticks {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 0.45rem;
+        font-size: 0.68rem;
+        color: $muted;
+        font-weight: 600;
+    }
+    .p-hallazgo-conteo {
+        margin-top: 0.8rem;
+        font-size: 0.84rem;
+        color: $text;
+        line-height: 1.5;
+    }
+    .p-hallazgo-conteo strong { color: $accent; }
+
+    /* Responsive */
+    @media (max-width: 700px) {
+        [data-testid="stHorizontalBlock"] { flex-wrap: wrap !important; }
+        [data-testid="stColumn"] {
+            min-width: 100% !important;
+            flex: 1 1 100% !important;
+        }
+        .p-hallazgo { padding: 0.9rem 1rem; }
+        .p-hallazgo-valor { font-size: 1rem; }
+        .p-scale-ticks { font-size: 0.6rem; }
+        .p-hallazgo-conteo { font-size: 0.78rem; }
+    }
 
     /* Ajustes solo en modo oscuro */
     $extra
@@ -141,6 +238,11 @@ CSS_DARK_EXTRA = """
     .stApp h4, .stApp h5, .stApp h6, .stApp legend {
         color: #e6e9ee !important;
     }
+    /* Botones primarios: el <p> del label hereda el verde con texto oscuro */
+    .stApp .stButton > button p,
+    .stApp .stButton > button {
+        color: #08281a !important;
+    }
     [data-testid="stMarkdownCaption"], [data-testid="stCaptionContainer"] {
         color: #93a4b8 !important;
     }
@@ -153,6 +255,17 @@ CSS_DARK_EXTRA = """
     }
     [data-testid="stSidebar"] .stMarkdown p,
     [data-testid="stSidebar"] label { color: #cbd5e1 !important; }
+
+    /* Iconos de material (chevrons de sidebar/header) */
+    [data-testid="stIconMaterial"] { color: #93a4b8 !important; }
+    [data-testid="stSidebar"] [data-testid="stIconMaterial"] { color: #93a4b8 !important; }
+    [data-testid="stSidebarCollapseButton"] span,
+    [data-testid="stBaseButton-headerNoPadding"] span { color: #93a4b8 !important; }
+    [data-testid="stSidebarCollapseButton"] svg,
+    [data-testid="stBaseButton-headerNoPadding"] svg {
+        color: #93a4b8 !important;
+        stroke: currentColor !important;
+    }
 
     /* Alertas e información */
     [data-testid="stAlertContainer"],
@@ -265,6 +378,7 @@ def css_tema(oscuro: bool) -> str:
             border="#2a3846",
             text="#f1f5f9",
             muted="#93a4b8",
+            accent="#1ed760",
             extra=CSS_DARK_EXTRA,
         )
     return CSS_BASE.safe_substitute(
@@ -272,6 +386,7 @@ def css_tema(oscuro: bool) -> str:
         border="#e3e8ee",
         text="#0f1419",
         muted="#5b6575",
+        accent="#0f7a3d",
         extra="",
     )
 
@@ -762,16 +877,56 @@ if df is not None:
                 )
 
             # =========================================================
-            # INTERPRETACIÓN AUTOMÁTICA
+            # INTERPRETACIÓN AUTOMÁTICA — HALLAZGO DESTACADO
             # =========================================================
             st.markdown("---")
             st.header("4. Interpretación Automática")
-            promedio = df["energy_predicted"].mean()
+            st.markdown(
+                "Qué concluye el modelo sobre el lote que acabas de predecir."
+            )
+
+            promedio = float(df["energy_predicted"].mean())
             etiqueta, _ = interpretar_energia(promedio)
-            st.markdown(f"**Nivel promedio de energía:** {etiqueta} ({promedio:.3f})")
-            st.caption(
-                "Umbrales: <0.2 Muy Baja · 0.2–0.4 Baja · 0.4–0.6 Media · "
-                "0.6–0.8 Alta · ≥0.8 Muy Alta."
+
+            # Distribución de niveles en este lote (todas las categorías)
+            orden_niveles = ["Muy Baja", "Baja", "Media", "Alta", "Muy Alta"]
+            conteo = (
+                df["nivel_energia"]
+                .value_counts()
+                .reindex(orden_niveles, fill_value=0)
+                .astype(int)
+            )
+            total_pred = max(int(len(df)), 1)
+            partes = [
+                f"{'<strong>' + nivel + '</strong>' if nivel == etiqueta else nivel} "
+                f"{conteo[nivel]} ({conteo[nivel] / total_pred * 100:.0f}%)"
+                for nivel in orden_niveles
+            ]
+            posicion = min(max(promedio * 100.0, 0.0), 100.0)
+
+            st.markdown(
+                f"""
+                <div class="p-hallazgo">
+                  <div class="p-hallazgo-eyebrow">Hallazgo destacado de este lote</div>
+                  <div class="p-hallazgo-valor">
+                    Energía promedio: {etiqueta}
+                    <span class="p-hallazgo-num">{promedio:.3f}</span>
+                    <span class="p-hallazgo-rango">en la escala 0–1</span>
+                  </div>
+                  <div class="p-scale">
+                    <div class="p-scale-track"></div>
+                    <div class="p-scale-marker" style="left:{posicion:.1f}%"></div>
+                  </div>
+                  <div class="p-scale-ticks">
+                    <span>0 · Muy Baja</span><span>0.2</span><span>0.4</span>
+                    <span>0.6</span><span>0.8</span><span>1 · Muy Alta</span>
+                  </div>
+                  <div class="p-hallazgo-conteo">
+                    Nivel por canción: {" · ".join(partes)}
+                  </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
             )
 
             if promedio > 0.7:
@@ -782,9 +937,12 @@ if df is not None:
                 st.warning("Tu dataset es balanceado en intensidad musical.")
 
             st.caption(
-                "Estas son estimaciones del modelo a partir de 6 features, no una "
-                "medida acústica de laboratorio; sirven para comparar y explorar, "
-                "no para afirmaciones formales."
+                "**Nota metodológica:** estas son estimaciones del modelo XGBoost a "
+                "partir de 6 features (`danceability`, `loudness`, `valence`, `tempo`, "
+                "`release_year` y `main_genre`), no una medida acústica de laboratorio. "
+                "Sirven para comparar y explorar tu lote, no para afirmaciones formales "
+                "sobre canciones individuales. Umbrales de la escala: <0.2 Muy Baja · "
+                "0.2–0.4 Baja · 0.4–0.6 Media · 0.6–0.8 Alta · ≥0.8 Muy Alta."
             )
 
         except Exception as e:
