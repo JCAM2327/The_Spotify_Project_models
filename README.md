@@ -214,6 +214,8 @@ python "ML_Specialist/src/main.py"
 
 ### 2. Aplicación web (Streamlit)
 
+Hay una **demo publicada** en [Streamlit Community Cloud](https://thespotifyprojectmodels-hjop9gh3tgeqz9qgudbloi.streamlit.app); la primera carga puede tardar unos segundos porque la nube gratuita duerme la app sin visitas. Para ejecutarla en local:
+
 ```bash
 streamlit run "ML_Specialist/app.py"
 ```
