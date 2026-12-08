@@ -65,7 +65,11 @@ components.html(
 
 if "tema" not in st.session_state:
     consulta = st.query_params.get("tema", "").lower()
-    st.session_state.tema = "Oscuro" if consulta == "oscuro" else "Claro"
+    if consulta == "claro":
+        st.session_state.tema = "Claro"
+    else:
+        # Dark-first: arranca en oscuro; ?tema=claro fuerza el tema claro.
+        st.session_state.tema = "Oscuro"
 
 TEMA_OSCURO = st.session_state.tema == "Oscuro"
 
@@ -76,19 +80,27 @@ CSS_BASE = Template(
     h1 { letter-spacing: -0.02em; }
     h2, h3 { letter-spacing: -0.01em; }
 
-    /* Tarjetas de métricas */
+    /* Tarjetas de métricas (protagonistas del dashboard) */
     [data-testid="stMetric"] {
         background: $card;
         border: 1px solid $border;
-        border-radius: 12px;
-        padding: 1rem 1.25rem;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+        border-radius: 14px;
+        padding: 1.15rem 1.35rem;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
     }
     [data-testid="stMetric"] label,
-    [data-testid="stMetricLabel"] { color: $muted !important; }
+    [data-testid="stMetricLabel"] {
+        color: $muted !important;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+    }
     [data-testid="stMetric"] [data-testid="stMetricValue"],
     [data-testid="stMetricValue"],
-    [data-testid="stMetric"] .stMetricValue { color: $text !important; }
+    [data-testid="stMetric"] .stMetricValue {
+        color: $text !important;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+    }
 
     /* Botones: verde Spotify con texto oscuro (contraste AA) */
     .stButton > button {
@@ -230,8 +242,33 @@ CSS_BASE = Template(
 )
 
 CSS_DARK_EXTRA = """
-    .stApp { background-color: #0f1419 !important; color: #e6e9ee !important; }
-    .stApp header[data-testid="stHeader"] { background: transparent !important; }
+    .stApp { background-color: #0a0a0a !important; color: #e6e9ee !important; }
+    /* Barra superior / toolbar: sin franja clara que parezca encabezado */
+    header[data-testid="stHeader"],
+    header[data-testid="stHeader"] > div,
+    [data-testid="stDecoration"],
+    [data-testid="stDecoration"] > div,
+    .stApp > header,
+    .stApp > header > div {
+        background: #0a0a0a !important;
+        background-color: #0a0a0a !important;
+        border-bottom: none !important;
+        box-shadow: none !important;
+    }
+    [data-testid="stMain"],
+    [data-testid="stMainBlockContainer"],
+    [data-testid="stAppViewBlockContainer"],
+    [data-testid="stVerticalBlock"],
+    [data-testid="stVerticalBlock"] > div {
+        background: transparent !important;
+        background-color: transparent !important;
+    }
+    [data-testid="stToolbar"],
+    [data-testid="stDeployHeader"],
+    [data-testid="stStatusWidget"] {
+        background: #0a0a0a !important;
+        background-color: #0a0a0a !important;
+    }
 
     /* Texto general */
     .stApp p, .stApp li, .stApp label, .stApp h1, .stApp h2, .stApp h3,
@@ -250,8 +287,8 @@ CSS_DARK_EXTRA = """
 
     /* Sidebar */
     [data-testid="stSidebar"] {
-        background-color: #131c26 !important;
-        border-right: 1px solid #1e2a36;
+        background-color: #0d141c !important;
+        border-right: 1px solid #1a2430;
     }
     [data-testid="stSidebar"] .stMarkdown p,
     [data-testid="stSidebar"] label { color: #cbd5e1 !important; }
@@ -271,8 +308,8 @@ CSS_DARK_EXTRA = """
     [data-testid="stAlertContainer"],
     [data-testid="stAlert"],
     [data-testid="stAlert"] > div {
-        background-color: #1b2735 !important;
-        border-color: #2a3846 !important;
+        background-color: #141c26 !important;
+        border-color: #1e2a36 !important;
     }
     [data-testid="stAlert"] {
         color: #e6e9ee !important;
@@ -373,11 +410,12 @@ CSS_DARK_EXTRA = """
 
 def css_tema(oscuro: bool) -> str:
     if oscuro:
+        # Tokens dark-first: fondo casi negro, surfaces suaves, acento Spotify.
         return CSS_BASE.safe_substitute(
-            card="#16202c",
-            border="#2a3846",
+            card="#121a24",
+            border="#1e2a36",
             text="#f1f5f9",
-            muted="#93a4b8",
+            muted="#94a3b8",
             accent="#1ed760",
             extra=CSS_DARK_EXTRA,
         )
